@@ -11,7 +11,7 @@ form.addEventListener("submit",async function(event){
  button.disabled=true;button.textContent="Verifying code…";message.className="msg";
  try{var response=await fetch(api+"/api/wallet/gift-cards/redeem",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({code:code})});var data={};try{data=await response.json();}catch(_){}
  if(!response.ok||data.ok!==true)throw new Error(data.message||data.error||"We couldn't redeem this gift card. Check the code and try again.");
- show((data.message||"Gift card redeemed.")+" New wallet balance: GMD "+Number(data.balance||0).toLocaleString("en-GM")+".","success");input.value="";button.textContent="Redeemed ✓";
+ show((data.message||"Gift card redeemed.")+" New wallet balance: GMD "+Number(data.balance||0).toLocaleString("en-GM")+".","success");input.value="";button.disabled=false;button.textContent="Redeem another Gift Card";
  }catch(error){show(error.message||"We couldn't redeem this gift card. Please try again.","error");button.textContent="Redeem Gift Card";button.disabled=false;}
 });
 input.addEventListener("input",function(){var start=input.selectionStart;input.value=input.value.toUpperCase().replace(/[^A-Z0-9-]/g,"");try{input.setSelectionRange(start,start);}catch(_){}});
