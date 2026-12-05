@@ -467,9 +467,25 @@ async function redeemAppCode(request, env, headers) {
 async function verificationStatus(request, env, headers) {
   try {
     const user = await readToken(request, env);
-    const row = await env.DB.prepare("SELECT id,status,review_note,submitted_at,reviewed_at FROM verification_submissions WHERE user_id = ? ORDER BY submitted_at DESC LIMIT 1").bind(user.id).first();
-    if (!row) return json({ ok: true, status: "not_submitted" }, 200, headers);
-    return json({ ok: true, status: row.status, submissionId: row.id, submittedAt: row.submitted_at, reviewedAt: row.reviewed_at, note: row.review_note || "" }, 200, headers);
+    // Account verification is an account-level approval. Match the authorization
+    // checks used by service endpoints: a later pending/rejected application must
+    // never hide an approval that is already on record.
+    const approved = await env.DB.prepare(
+      "SELECT id,status,review_note,submitted_at,reviewed_at FROM verification_submissions WHERE user_id = ? AND status = 'approved' ORDER BY reviewed_at DESC, submitted_at DESC LIMIT 1"
+    ).bind(user.id).first();
+    const row = approved || await env.DB.prepare(
+      "SELECT id,status,review_note,submitted_at,reviewed_at FROM verification_submissions WHERE user_id = ? ORDER BY submitted_at DESC LIMIT 1"
+    ).bind(user.id).first();
+    if (!row) return json({ ok: true, status: "not_submitted", approved: false }, 200, headers);
+    return json({
+      ok: true,
+      status: row.status,
+      approved: row.status === "approved",
+      submissionId: row.id,
+      submittedAt: row.submitted_at,
+      reviewedAt: row.reviewed_at,
+      note: row.review_note || ""
+    }, 200, headers);
   } catch (error) { throwOrReturn(error, headers); }
 }
 function cloudinaryConfigured(env) { return Boolean(String(env.CLOUDINARY_CLOUD_NAME || "").trim() && String(env.CLOUDINARY_API_KEY || "").trim() && String(env.CLOUDINARY_API_SECRET || "").trim()); }
