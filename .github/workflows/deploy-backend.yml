@@ -65,7 +65,7 @@ jobs:
             echo "::error::D1_DATABASE_ID must be the UUID of the existing production database."
             exit 1
           fi
-          if [[ ! "$ADMIN_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$ ]]; then
+          if [[ "$ADMIN_EMAIL" != *@*.* || "$ADMIN_EMAIL" == *" "* ]]; then
             echo "::error::Enter a valid administrator email address."
             exit 1
           fi
