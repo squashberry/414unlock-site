@@ -75,6 +75,7 @@
       if(!appCode.code)throw new Error("Could not create a one-time app handoff code.");
       finishAppLogin(appCode.code);return;
     }
+    if(returnTarget==="gift-card"){location.href="gift-cards.html";return;}
     if(returnTarget==="admin"){location.href="admin.html";return;}
     if(returnTarget==="review"){location.href="review.html";return;}
     if(returnTarget==="mobile"){location.href="mobile.html?splash=1";return;}
