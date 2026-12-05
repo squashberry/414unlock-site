@@ -1,0 +1,93 @@
+name: Build 414Unlock Windows Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: GitHub release tag to publish
+        required: true
+        default: v1.0.2
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: 414unlock-windows-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.9
+          channel: stable
+          cache: true
+          cache-key: windows-flutter-3.44.9
+
+      - name: Enable Windows desktop support
+        shell: pwsh
+        run: flutter config --enable-windows-desktop
+
+      - name: Test unlock_core package
+        shell: pwsh
+        working-directory: desktop/packages/unlock_core
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Test iPhone desktop app
+        shell: pwsh
+        working-directory: desktop/apps/unlock_iphone
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build Windows release
+        shell: pwsh
+        working-directory: desktop/apps/unlock_iphone
+        run: flutter build windows --release
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --yes --no-progress
+
+      - name: Package installer and portable build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          & "$env:GITHUB_WORKSPACE\desktop\installer\build_installer.ps1" -SkipBuild
+          $output = "$env:GITHUB_WORKSPACE\desktop\build\installer"
+          $installer = Join-Path $output "414Unlock_Setup.exe"
+          $portable = Join-Path $output "414Unlock_Windows_Portable.zip"
+          foreach ($file in @($installer, $portable)) {
+            if (-not (Test-Path $file)) {
+              throw "Expected release asset was not created: $file"
+            }
+            if ((Get-Item $file).Length -lt 1000000) {
+              throw "Release asset looks incomplete: $file"
+            }
+          }
+          Get-ChildItem $output | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          name: 414Unlock v1.0.2
+          target_commitish: main
+          make_latest: true
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            desktop/build/installer/414Unlock_Setup.exe
+            desktop/build/installer/414Unlock_Windows_Portable.zip
