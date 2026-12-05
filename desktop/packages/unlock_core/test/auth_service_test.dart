@@ -41,6 +41,50 @@ void main() {
       );
     });
 
+    test('Refresh account status recognises an approved website verification', () async {
+      authService.setAuthenticatedSession(
+        token: 'valid_jwt_token',
+        user: const UserProfile(
+          id: 'usr_1',
+          fullName: 'Test Owner',
+          email: 'owner@example.com',
+          emailVerified: true,
+        ),
+      );
+
+      final requestedPaths = <String>[];
+      authService.httpTransportOverride = (method, uri, headers, body) async {
+        expect(method, 'GET');
+        requestedPaths.add(uri.path);
+        if (uri.path == '/api/auth/me') {
+          return {
+            'ok': true,
+            'user': {
+              'id': 'usr_1',
+              'fullName': 'Test Owner',
+              'email': 'owner@example.com',
+              'emailVerified': true,
+            },
+          };
+        }
+        if (uri.path == '/api/verification/status') {
+          return {
+            'ok': true,
+            'status': 'approved',
+            'approved': true,
+            'note': '',
+          };
+        }
+        throw StateError('Unexpected endpoint: ${uri.path}');
+      };
+
+      await authService.refreshAccountStatus();
+
+      expect(requestedPaths, ['/api/auth/me', '/api/verification/status']);
+      expect(authService.verificationState, VerificationState.approved);
+      expect(authService.verificationNote, isEmpty);
+    });
+
     test('Test 1: Session creation using detected serial number or IMEI', () async {
       // 1. Must be authenticated with approved ownership verification
       authService.setAuthenticatedSession(
