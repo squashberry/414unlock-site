@@ -113,7 +113,7 @@ class _UnlockIPhoneAppState extends State<UnlockIPhoneApp>
   }
 
   void _onEngineChanged() {
-    if (_engine.state == EngineState.running) {
+    if (_engine.state == EngineState.running || _iremoveManager.isToolRunning) {
       _partnerSupervisor.pause();
     } else {
       _partnerSupervisor.resume();
@@ -147,7 +147,6 @@ class _UnlockIPhoneAppState extends State<UnlockIPhoneApp>
       final device = _detectionService.currentDevice;
       final deviceLabel =
           device != null ? 'Connected: ${device.name}' : 'No iPhone connected';
-
       final update = _updateService.latestResult;
       final updateAvailable = update != null && update.updateAvailable;
 
@@ -189,7 +188,7 @@ class _UnlockIPhoneAppState extends State<UnlockIPhoneApp>
   void _onDeviceChanged() {
     _authService.onConnectedDeviceChanged(_detectionService.currentDevice);
     _updateTrayMenu();
-    if (_detectionService.currentDevice != null) {
+    if (_detectionService.currentDevice != null && !_iremoveManager.isToolRunning) {
       _bringWindowToForeground();
     }
   }

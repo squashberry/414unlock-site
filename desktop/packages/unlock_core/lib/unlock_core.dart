@@ -64,6 +64,7 @@ export 'features/setup/setup_view.dart';
 export 'features/prerequisites/prerequisites_view.dart';
 export 'features/device_connection/device_connection_view.dart';
 export 'features/device_connection/android_state_view.dart';
+export 'features/auth/order_authorization_view.dart';
 export 'features/handoff/partner_handoff_view.dart';
 export 'features/result/result_view.dart';
 export 'features/main_flow/main_flow_shell.dart';

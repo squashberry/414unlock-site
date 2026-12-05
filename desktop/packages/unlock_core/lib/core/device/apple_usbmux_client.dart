@@ -27,6 +27,10 @@ class LockdownDeviceInfo {
   final String? deviceName;
   final String? buildVersion;
   final String? udid;
+  final String? serialNumber;
+  final String? imei;
+  final String? hardwareModel;
+  final String? hardwarePlatform;
   final String? activationState;
   final bool? passwordProtected;
   final String? chipId;
@@ -37,6 +41,10 @@ class LockdownDeviceInfo {
     this.deviceName,
     this.buildVersion,
     this.udid,
+    this.serialNumber,
+    this.imei,
+    this.hardwareModel,
+    this.hardwarePlatform,
     this.activationState,
     this.passwordProtected,
     this.chipId,
@@ -204,6 +212,9 @@ class AppleUsbmuxClient {
     Socket? socket;
     try {
       socket = await Socket.connect(usbmuxHost, usbmuxPort, timeout: timeout);
+      // Manage the single-subscription socket stream exclusively inside _LockdownSession
+      // so we never call socket.listen() twice on the same socket.
+      final session = _LockdownSession(socket);
 
       // Usbmux Connect request to port 62078 (lockdown)
       // Note: port 62078 in usbmux network-order format is ((62078 & 0xFF) << 8) | ((62078 >> 8) & 0xFF) = 32498
@@ -237,49 +248,18 @@ class AppleUsbmuxClient {
       socket.add(connectBytes);
       await socket.flush();
 
-      // Read usbmux response (connect confirmation)
-      final connectRespBuffer = BytesBuilder();
-      final connectCompleter = Completer<bool>();
-
-      late final StreamSubscription<Uint8List> sub;
-      sub = socket.listen(
-        (data) {
-          connectRespBuffer.add(data);
-          final bytes = connectRespBuffer.toBytes();
-          if (bytes.length >= 16) {
-            final expectedLen = ByteData.sublistView(bytes, 0, 4).getUint32(0, Endian.little);
-            if (bytes.length >= expectedLen) {
-              final payload = utf8.decode(bytes.sublist(16, expectedLen), allowMalformed: true);
-              final isSuccess = payload.contains('<key>Number</key>') && payload.contains('<integer>0</integer>');
-              if (!connectCompleter.isCompleted) {
-                connectCompleter.complete(isSuccess);
-              }
-            }
-          }
-        },
-        onError: (_) {
-          if (!connectCompleter.isCompleted) connectCompleter.complete(false);
-        },
-        onDone: () {
-          if (!connectCompleter.isCompleted) connectCompleter.complete(false);
-        },
-        cancelOnError: true,
+      final isConnected = await session.waitForUsbmuxConnect(
+        timeout: const Duration(milliseconds: 1200),
       );
-
-      final isConnected = await connectCompleter.future.timeout(
-        const Duration(milliseconds: 1000),
-        onTimeout: () => false,
-      );
-
-      await sub.cancel();
 
       if (!isConnected) {
-        await socket.close();
+        await session.close();
         return null;
       }
 
-      return _LockdownSession(socket);
-    } catch (_) {
+      return session;
+    } catch (e) {
+      AppLogger().warning('Usbmux lockdown tunnel connect failed: $e');
       try { await socket?.close(); } catch (_) {}
       return null;
     }
@@ -307,6 +287,10 @@ class AppleUsbmuxClient {
       String? productType;
       String? productVersion;
       String? udid;
+      String? serialNumber;
+      String? imei;
+      String? hardwareModel;
+      String? hardwarePlatform;
       String? deviceName;
       String? buildVersion;
       String? activationState;
@@ -321,38 +305,60 @@ class AppleUsbmuxClient {
         lastError ??= extractLockdownError(pTypeXml);
       }
 
-      // 2. ProductVersion (public, e.g. "17.4.1")
+      // 2. ProductVersion (public, e.g. "18.3")
       final pVerXml = await session.queryKey('ProductVersion');
       if (pVerXml != null) {
         productVersion = _extractStringValue(pVerXml);
         lastError ??= extractLockdownError(pVerXml);
       }
 
-      // 3. UniqueDeviceID (UDID)
+      // 3. SerialNumber (hardware SN, e.g. "G6DK6691W9")
+      final snXml = await session.queryKey('SerialNumber');
+      if (snXml != null) {
+        serialNumber = _extractStringValue(snXml);
+      }
+
+      // 4. InternationalMobileEquipmentIdentity (IMEI)
+      final imeiXml = await session.queryKey('InternationalMobileEquipmentIdentity');
+      if (imeiXml != null) {
+        imei = _extractStringValue(imeiXml);
+      }
+
+      // 5. UniqueDeviceID (UDID)
       final udidXml = await session.queryKey('UniqueDeviceID');
       if (udidXml != null) {
         udid = _extractStringValue(udidXml);
       }
 
-      // 4. BuildVersion (e.g. "21E236")
+      // 6. BuildVersion (e.g. "21E236")
       final bVerXml = await session.queryKey('BuildVersion');
       if (bVerXml != null) {
         buildVersion = _extractStringValue(bVerXml);
       }
 
-      // 5. ActivationState ("Unactivated", "Activated", "FactoryActivated")
+      // 7. HardwareModel / HardwarePlatform
+      final hwModelXml = await session.queryKey('HardwareModel');
+      if (hwModelXml != null) {
+        hardwareModel = _extractStringValue(hwModelXml);
+      }
+      final hwPlatXml = await session.queryKey('HardwarePlatform');
+      if (hwPlatXml != null) {
+        hardwarePlatform = _extractStringValue(hwPlatXml);
+      }
+
+      // 8. ActivationState ("Unactivated", "Activated", "FactoryActivated")
       final actXml = await session.queryKey('ActivationState');
       if (actXml != null) {
         activationState = _extractStringValue(actXml);
       }
 
-      // 6. DeviceName (may be restricted without pairing)
+      // 9. DeviceName (may be restricted without pairing)
       final nameXml = await session.queryKey('DeviceName');
       if (nameXml != null) {
         deviceName = _extractStringValue(nameXml);
       }
 
-      // 7. PasswordProtected
+      // 10. PasswordProtected
       final pwXml = await session.queryKey('PasswordProtected');
       if (pwXml != null) {
         if (pwXml.contains('<true/>')) {
@@ -362,7 +368,7 @@ class AppleUsbmuxClient {
         }
       }
 
-      // 8. UniqueChipID (ECID)
+      // 11. UniqueChipID (ECID)
       final chipXml = await session.queryKey('UniqueChipID');
       if (chipXml != null) {
         chipId = _extractIntegerValue(chipXml);
@@ -372,6 +378,8 @@ class AppleUsbmuxClient {
 
       if ((productType != null && productType.isNotEmpty) ||
           (productVersion != null && productVersion.isNotEmpty) ||
+          (serialNumber != null && serialNumber.isNotEmpty) ||
+          (imei != null && imei.isNotEmpty) ||
           (udid != null && udid.isNotEmpty)) {
         final info = LockdownDeviceInfo(
           productType: productType ?? '',
@@ -379,6 +387,10 @@ class AppleUsbmuxClient {
           deviceName: deviceName,
           buildVersion: buildVersion,
           udid: udid,
+          serialNumber: serialNumber,
+          imei: imei,
+          hardwareModel: hardwareModel,
+          hardwarePlatform: hardwarePlatform,
           activationState: activationState,
           passwordProtected: passwordProtected,
           chipId: chipId,
@@ -444,39 +456,88 @@ class AppleUsbmuxClient {
   }
 }
 
-/// Helper managing length-prefixed packet communication with the iOS lockdownd daemon.
+/// Helper managing length-prefixed packet communication with usbmuxd handshake
+/// followed by the iOS lockdownd daemon over one single socket subscription.
 class _LockdownSession {
   final Socket _socket;
-  final StreamSubscription<Uint8List> _sub;
+  late final StreamSubscription<Uint8List> _sub;
   final _incoming = BytesBuilder();
+  bool _awaitingUsbmuxConnect = true;
+  Completer<bool>? _connectCompleter;
   Completer<String>? _pendingCompleter;
 
-  _LockdownSession(this._socket) : _sub = _socket.listen(null) {
-    _sub.onData((chunk) {
-      _incoming.add(chunk);
-      _checkBuffer();
-    });
-    _sub.onError((_) {
-      if (_pendingCompleter != null && !_pendingCompleter!.isCompleted) {
-        _pendingCompleter!.complete('');
-      }
-    });
-    _sub.onDone(() {
-      if (_pendingCompleter != null && !_pendingCompleter!.isCompleted) {
-        _pendingCompleter!.complete('');
-      }
-    });
+  _LockdownSession(this._socket) {
+    _sub = _socket.listen(
+      (chunk) {
+        _incoming.add(chunk);
+        _checkBuffer();
+      },
+      onError: (_) {
+        if (_connectCompleter != null && !_connectCompleter!.isCompleted) {
+          _connectCompleter!.complete(false);
+        }
+        if (_pendingCompleter != null && !_pendingCompleter!.isCompleted) {
+          _pendingCompleter!.complete('');
+        }
+      },
+      onDone: () {
+        if (_connectCompleter != null && !_connectCompleter!.isCompleted) {
+          _connectCompleter!.complete(false);
+        }
+        if (_pendingCompleter != null && !_pendingCompleter!.isCompleted) {
+          _pendingCompleter!.complete('');
+        }
+      },
+      cancelOnError: true,
+    );
+  }
+
+  Future<bool> waitForUsbmuxConnect({
+    Duration timeout = const Duration(milliseconds: 1200),
+  }) async {
+    _connectCompleter = Completer<bool>();
+    _checkBuffer();
+    try {
+      return await _connectCompleter!.future.timeout(
+        timeout,
+        onTimeout: () => false,
+      );
+    } finally {
+      _connectCompleter = null;
+    }
   }
 
   void _checkBuffer() {
     final bytes = _incoming.toBytes();
+    if (_awaitingUsbmuxConnect) {
+      if (bytes.length >= 16) {
+        final expectedLen = ByteData.sublistView(bytes, 0, 4).getUint32(0, Endian.little);
+        if (expectedLen >= 16 && bytes.length >= expectedLen) {
+          final payload = utf8.decode(bytes.sublist(16, expectedLen), allowMalformed: true);
+          final isSuccess = payload.contains('<key>Number</key>') &&
+              payload.contains('<integer>0</integer>');
+          final remaining = bytes.sublist(expectedLen);
+          _incoming.clear();
+          if (remaining.isNotEmpty) _incoming.add(remaining);
+          _awaitingUsbmuxConnect = false;
+          final c = _connectCompleter;
+          _connectCompleter = null;
+          if (c != null && !c.isCompleted) {
+            c.complete(isSuccess);
+          }
+          if (remaining.isNotEmpty) _checkBuffer();
+        }
+      }
+      return;
+    }
+
     if (bytes.length >= 4) {
       final expectedLen = ByteData.sublistView(bytes, 0, 4).getUint32(0, Endian.big);
       if (bytes.length >= 4 + expectedLen) {
         final payload = utf8.decode(bytes.sublist(4, 4 + expectedLen), allowMalformed: true);
         final remaining = bytes.sublist(4 + expectedLen);
         _incoming.clear();
-        _incoming.add(remaining);
+        if (remaining.isNotEmpty) _incoming.add(remaining);
 
         final c = _pendingCompleter;
         _pendingCompleter = null;

@@ -117,6 +117,8 @@ class AuthService extends ChangeNotifier {
   VerificationState _verificationState = VerificationState.unknown;
   String _verificationNote = '';
   bool _isPaymentVerified = false;
+  String _deviceOrderStatus = '';
+  String _deviceCheckMessage = '';
   String _errorMessage = '';
   bool _autoDiscoverApiUrl = true;
 
@@ -142,6 +144,8 @@ class AuthService extends ChangeNotifier {
   VerificationState get verificationState => _verificationState;
   String get verificationNote => _verificationNote;
   bool get isPaymentVerified => _isPaymentVerified;
+  String get deviceOrderStatus => _deviceOrderStatus;
+  String get deviceCheckMessage => _deviceCheckMessage;
   String get errorMessage => _errorMessage;
   String get websiteBaseUrl => _websiteBaseUrl;
   String get apiBaseUrl => _apiBaseUrl;
@@ -275,25 +279,47 @@ class AuthService extends ChangeNotifier {
     }
   }
 
-  /// Checks if the connected device (by serial number or IMEI) has already been registered
-  /// and paid on the 414Unlock website. If already paid, automatically bypasses checkout.
+  /// Checks if the connected device (by serial number, IMEI, or UDID) has already been
+  /// registered and paid on the 414Unlock website (`service_orders` or `payment_sessions`).
   Future<bool> checkExistingDevicePayment(DeviceInfo device) async {
     final identPair = device.detectedIdentifier;
-    if (identPair == null) return false;
-    final kind = identPair.$1;
-    final ident = identPair.$2;
+    final allIdents = device.allIdentifiers;
+    if (identPair == null && allIdents.isEmpty) {
+      _isPaymentVerified = false;
+      _deviceOrderStatus = 'missing_identifier';
+      _deviceCheckMessage =
+          'No device serial number, IMEI, or UDID was detected yet. Connect the device firmly via USB.';
+      notifyListeners();
+      return false;
+    }
 
-    if (!isAuthenticated || _token == null) return false;
+    if (!isAuthenticated || _token == null) {
+      _isPaymentVerified = false;
+      notifyListeners();
+      return false;
+    }
 
     await _ensureApiBaseUrl();
-    if (_apiBaseUrl.isEmpty) return false;
+    if (_apiBaseUrl.isEmpty) {
+      _deviceOrderStatus = 'api_unavailable';
+      _deviceCheckMessage = 'Could not reach the 414Unlock server configuration.';
+      notifyListeners();
+      return false;
+    }
+
+    final kind = identPair?.$1 ?? allIdents.keys.first;
+    final ident = identPair?.$2 ?? allIdents.values.first;
 
     try {
+      final queryParams = <String, String>{
+        'identifierKind': kind,
+        'identifier': ident,
+        if (allIdents.containsKey('serial')) 'serial': allIdents['serial']!,
+        if (allIdents.containsKey('imei')) 'imei': allIdents['imei']!,
+        if (allIdents.containsKey('udid')) 'udid': allIdents['udid']!,
+      };
       final uri = Uri.parse('$_apiBaseUrl/api/payments/check-device').replace(
-        queryParameters: {
-          'identifier': ident,
-          'identifierKind': kind,
-        },
+        queryParameters: queryParams,
       );
       final data = await _executeRequest(
         'GET',
@@ -302,33 +328,96 @@ class AuthService extends ChangeNotifier {
         null,
       );
 
+      _deviceCheckMessage = data['message']?.toString() ?? '';
+      _deviceOrderStatus =
+          data['orderStatus']?.toString() ?? data['status']?.toString() ?? '';
+
       if (data['paid'] == true || data['status'] == 'verified' || data['authorized'] == true) {
-        final sessionId = data['sessionId']?.toString() ??
+        final sessionId = data['orderId']?.toString() ??
+            data['sessionId']?.toString() ??
             'paid_${ident.substring(max(0, ident.length - 6))}';
+        final matchedKind = data['matchedIdentifierKind']?.toString() ?? kind;
+        final matchedIdent = allIdents[matchedKind] ?? ident;
         _activePaymentSession = PaymentSessionInfo(
           sessionId: sessionId,
           launchToken: data['launchToken']?.toString() ?? 'bypass_token',
-          paymentReference: data['paymentReference']?.toString() ?? 'PAID_PREVIOUSLY',
+          paymentReference: data['paymentReference']?.toString() ?? 'PAID_ORDER',
           deviceModel: device.modelName,
-          identifierKind: kind,
-          maskedIdentifier: device.maskedIdentifier,
+          identifierKind: matchedKind,
+          maskedIdentifier: DeviceInfo.maskValue(matchedIdent),
           status: 'verified',
           expiresAt: DateTime.now().add(const Duration(hours: 48)).millisecondsSinceEpoch ~/ 1000,
-          expectedIdentifier: ident,
-          expectedIdentifierKind: kind,
+          expectedIdentifier: matchedIdent,
+          expectedIdentifierKind: matchedKind,
         );
         _isPaymentVerified = true;
         _authorizedSessionId = sessionId;
         _errorMessage = '';
         AppLogger().info(
-          'Existing valid payment found for ${device.modelName} (${device.maskedIdentifier}). Bypassing checkout for retry.',
+          'Verified paid order/payment found for ${device.modelName} (${_activePaymentSession!.maskedIdentifier}, status=$_deviceOrderStatus).',
         );
         notifyListeners();
         return true;
       }
+
+      _isPaymentVerified = false;
+      _authorizedSessionId = null;
+      notifyListeners();
       return false;
     } catch (e) {
       AppLogger().info('Existing device payment check: $e');
+      _isPaymentVerified = false;
+      _deviceCheckMessage = 'Could not verify device order status: $e';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  @visibleForTesting
+  Uri? lastLaunchedWebsiteUriForTest;
+
+  /// Opens the official 414Unlock dashboard service-order page so the user can
+  /// register their device identifier and submit an unlock order.
+  Future<bool> openOrderRegistrationWebsite(DeviceInfo device) async {
+    final queryParams = <String, String>{
+      'service': 'unlock',
+      if (device.dashboardModelKey != null) 'modelKey': device.dashboardModelKey!,
+      if (device.model != null && device.model!.isNotEmpty && device.model != 'Apple iPhone')
+        'model': device.model!,
+      if (device.sanitizedSerial != null)
+        'identifierKind': 'serial'
+      else if (device.sanitizedImei != null)
+        'identifierKind': 'imei',
+    };
+    final uri = Uri.parse('$_websiteBaseUrl/dashboard.html').replace(
+      queryParameters: queryParams,
+      fragment: 'new-order',
+    );
+
+    lastLaunchedWebsiteUriForTest = uri;
+    AppLogger().info('Opening website to register device / submit unlock order: $uri');
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return true;
+    try {
+      if (await canLaunchUrl(uri)) {
+        return await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      AppLogger().warning('Failed to open order website: $e');
+      return false;
+    }
+  }
+
+  /// Opens the account verification page on the 414Unlock website.
+  Future<bool> openVerificationWebsite() async {
+    final uri = Uri.parse('$_websiteBaseUrl/verify.html');
+    lastLaunchedWebsiteUriForTest = uri;
+    AppLogger().info('Opening website for account verification: $uri');
+    if (Platform.environment.containsKey('FLUTTER_TEST')) return true;
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (e) {
+      AppLogger().warning('Failed to open verification website: $e');
       return false;
     }
   }

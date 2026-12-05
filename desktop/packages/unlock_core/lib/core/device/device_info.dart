@@ -121,6 +121,8 @@ class DeviceInfo {
   final String? chipFamily;
   final String? manufacturer;
   final String? serialNumber;
+  final String? imei;
+  final String? udid;
   final String? osVersion;
   final DeviceMode mode;
   final String connectionType;
@@ -138,6 +140,8 @@ class DeviceInfo {
     this.chipFamily,
     this.manufacturer,
     this.serialNumber,
+    this.imei,
+    this.udid,
     this.osVersion,
     this.mode = DeviceMode.normal,
     this.connectionType = 'USB',
@@ -249,6 +253,86 @@ class DeviceInfo {
     return null;
   }
 
+  static String? _sanitizeIdent(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final clean = raw.trim().replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase();
+    return clean.isEmpty ? null : clean;
+  }
+
+  /// Actual sanitized hardware serial number if distinct from USB UDID/IMEI or passed in [serialNumber].
+  String? get sanitizedSerial {
+    final s = _sanitizeIdent(serialNumber);
+    if (s != null && s.length >= 6 && s.length < 20 && !RegExp(r'^\d{14,16}$').hasMatch(s)) {
+      return s;
+    }
+    return null;
+  }
+
+  /// Sanitized 14-16 digit IMEI if reported by lockdown or device serial.
+  String? get sanitizedImei {
+    final direct = _sanitizeIdent(imei);
+    if (direct != null && RegExp(r'^\d{14,16}$').hasMatch(direct)) {
+      return direct;
+    }
+    final s = _sanitizeIdent(serialNumber);
+    if (s != null && RegExp(r'^\d{14,16}$').hasMatch(s)) {
+      return s;
+    }
+    return null;
+  }
+
+  /// Sanitized UDID (20+ chars) if reported.
+  String? get sanitizedUdid {
+    final direct = _sanitizeIdent(udid);
+    if (direct != null && direct.length >= 20 && direct.length <= 64) {
+      return direct;
+    }
+    final s = _sanitizeIdent(serialNumber);
+    if (s != null && s.length >= 20 && s.length <= 64) {
+      return s;
+    }
+    return null;
+  }
+
+  /// All available hardware identifiers (`serial`, `imei`, `udid`) for server lookup.
+  Map<String, String> get allIdentifiers {
+    final map = <String, String>{};
+    if (sanitizedSerial != null) map['serial'] = sanitizedSerial!;
+    if (sanitizedImei != null) map['imei'] = sanitizedImei!;
+    if (sanitizedUdid != null) map['udid'] = sanitizedUdid!;
+    final primary = detectedIdentifier;
+    if (primary != null && !map.containsKey(primary.$1)) {
+      map[primary.$1] = primary.$2;
+    }
+    return map;
+  }
+
+  /// Best-matching website dashboard `modelKey` price band for prefilling order form.
+  String? get dashboardModelKey {
+    final id = (modelIdentifier ?? '').toLowerCase();
+    final nameLower = '${model ?? ''} $name'.toLowerCase();
+    if (id.startsWith('iphone17,') || nameLower.contains('iphone 16')) return 'iphone_16';
+    if (id == 'iphone15,4' || id == 'iphone15,5' || id.startsWith('iphone16,') || nameLower.contains('iphone 15')) {
+      return 'iphone_15';
+    }
+    if (id.startsWith('iphone14,') || id == 'iphone15,2' || id == 'iphone15,3' || nameLower.contains('iphone 13') || nameLower.contains('iphone 14') || nameLower.contains('se (3rd')) {
+      return 'iphone_13_14';
+    }
+    if (id.startsWith('iphone12,') && id != 'iphone12,8' || id.startsWith('iphone13,') || nameLower.contains('iphone 11') || nameLower.contains('iphone 12')) {
+      return 'iphone_11_12';
+    }
+    if (id.startsWith('iphone11,') || id == 'iphone12,8' || nameLower.contains('iphone xr') || nameLower.contains('iphone xs') || nameLower.contains('se (2nd')) {
+      return 'iphone_xr';
+    }
+    if (id == 'iphone10,3' || id == 'iphone10,6' || nameLower.contains('iphone x')) return 'iphone_x';
+    if (id.startsWith('iphone10,') || nameLower.contains('iphone 8')) return 'iphone_8';
+    if (id.startsWith('iphone9,') || nameLower.contains('iphone 7')) return 'iphone_7';
+    if (id.startsWith('iphone6,') || id.startsWith('iphone7,') || id.startsWith('iphone8,') || nameLower.contains('iphone 6') || nameLower.contains('iphone 5')) {
+      return 'iphone_6';
+    }
+    return null;
+  }
+
   /// Safe masked identifier label, e.g. "Serial Number (masked)" or "IMEI (masked)"
   String get identifierLabel {
     final pair = detectedIdentifier;
@@ -264,13 +348,18 @@ class DeviceInfo {
     }
   }
 
+  /// Formats any identifier into a safe masked form, e.g. "•••• •••• ABCD"
+  static String maskValue(String ident) {
+    final clean = ident.trim();
+    if (clean.length <= 4) return '•••• $clean';
+    return '•••• •••• ${clean.substring(clean.length - 4)}';
+  }
+
   /// Privacy-safe masked identifier, e.g. "•••• •••• ABCD"
   String get maskedIdentifier {
     final pair = detectedIdentifier;
     if (pair == null) return 'Unavailable';
-    final ident = pair.$2;
-    if (ident.length <= 4) return '•••• $ident';
-    return '•••• •••• ${ident.substring(ident.length - 4)}';
+    return maskValue(pair.$2);
   }
 
   Map<String, dynamic> toDiagnosticMap() {
@@ -282,6 +371,8 @@ class DeviceInfo {
       if (chipFamily != null) 'Family': chipFamily,
       if (manufacturer != null) 'Manufacturer': manufacturer,
       'Hardware Identifier': maskedIdentifier, // Masked to protect privacy in logs
+      if (sanitizedSerial != null) 'Serial (masked)': maskValue(sanitizedSerial!),
+      if (sanitizedImei != null) 'IMEI (masked)': maskValue(sanitizedImei!),
       if (osVersion != null) 'OS Version': osVersion,
       'Mode': mode.label,
       'Connection': connectionType,

@@ -136,6 +136,7 @@ class DeviceCompatibilityService {
     String? modelIdentifier,
     String? modelName,
     String? osVersion,
+    String? chipFamilyHint,
     DeviceMode mode = DeviceMode.normal,
   }) {
     final cleanId = modelIdentifier?.trim() ?? '';
@@ -149,7 +150,7 @@ class DeviceCompatibilityService {
       return DeviceCompatibilityResult(
         status: CompatibilityStatus.unconfirmed,
         statusBadge: 'Diagnostic Mode · Unconfirmed',
-        chipFamily: _determineChipFamily(cleanId, cleanName),
+        chipFamily: _determineChipFamily(cleanId, cleanName, chipFamilyHint: chipFamilyHint),
         modelName: cleanName,
         modelIdentifier: cleanId.isNotEmpty ? cleanId : null,
         osVersion: cleanOs.isNotEmpty ? cleanOs : null,
@@ -164,7 +165,7 @@ class DeviceCompatibilityService {
       );
     }
 
-    final chipFamily = _determineChipFamily(cleanId, cleanName);
+    final chipFamily = _determineChipFamily(cleanId, cleanName, chipFamilyHint: chipFamilyHint);
 
     // If neither model identifier nor family can be confirmed
     if (chipFamily == ChipFamily.unconfirmed) {
@@ -311,7 +312,11 @@ class DeviceCompatibilityService {
     );
   }
 
-  static ChipFamily _determineChipFamily(String identifier, String modelName) {
+  static ChipFamily _determineChipFamily(
+    String identifier,
+    String modelName, {
+    String? chipFamilyHint,
+  }) {
     if (identifier.isNotEmpty) {
       if (_a12PlusIdentifiers.contains(identifier)) {
         return ChipFamily.a12Plus;
@@ -343,6 +348,25 @@ class DeviceCompatibilityService {
         lowerName.contains('iphone 6') ||
         lowerName.contains('iphone 5s') ||
         lowerName.contains('se (1st gen)')) {
+      return ChipFamily.a7ToA11;
+    }
+
+    final hint = (chipFamilyHint ?? '').toLowerCase();
+    if (hint.contains('a12') ||
+        hint.contains('a13') ||
+        hint.contains('a14') ||
+        hint.contains('a15') ||
+        hint.contains('a16') ||
+        hint.contains('a17') ||
+        hint.contains('a18') ||
+        hint.contains('apple m')) {
+      return ChipFamily.a12Plus;
+    }
+    if (hint.contains('a7') ||
+        hint.contains('a8') ||
+        hint.contains('a9') ||
+        hint.contains('a10') ||
+        hint.contains('a11')) {
       return ChipFamily.a7ToA11;
     }
 

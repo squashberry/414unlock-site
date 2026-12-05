@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/compatibility/device_compatibility_service.dart';
 import '../core/device/device_info.dart';
@@ -173,22 +174,48 @@ class DeviceCard extends StatelessWidget {
             runSpacing: 12,
             children: [
               if (device.model != null)
-                _buildInfoItem('Model', device.model!),
+                _buildInfoItem(context, 'Model', device.model!),
               if (device.modelIdentifier != null)
-                _buildInfoItem('Model Identifier', device.modelIdentifier!)
+                _buildInfoItem(context, 'Model Identifier', device.modelIdentifier!)
               else if (isIos)
-                _buildInfoItem('Model Identifier', 'Unavailable in current device state'),
+                _buildInfoItem(context, 'Model Identifier', 'Unavailable in current device state'),
               if (device.chipFamily != null)
-                _buildInfoItem('Architecture', device.chipFamily!),
+                _buildInfoItem(context, 'Architecture', device.chipFamily!),
               if (device.osVersion != null)
-                _buildInfoItem('Firmware / iOS', 'iOS ${device.osVersion!}')
+                _buildInfoItem(context, 'Firmware / iOS', 'iOS ${device.osVersion!}')
               else if (isIos)
-                _buildInfoItem('Firmware / iOS', 'Unavailable in current device state'),
-              if (device.serialNumber != null)
-                _buildInfoItem(device.identifierLabel, device.maskedIdentifier)
+                _buildInfoItem(context, 'Firmware / iOS', 'Unavailable in current device state'),
+              if (device.sanitizedSerial != null)
+                _buildInfoItem(
+                  context,
+                  'Serial Number',
+                  device.sanitizedSerial!,
+                  copyValue: device.sanitizedSerial!,
+                )
+              else if (isIos && device.detectedIdentifier?.$1 != 'imei')
+                _buildInfoItem(
+                  context,
+                  device.identifierLabel,
+                  device.maskedIdentifier,
+                  copyValue: device.detectedIdentifier?.$2,
+                ),
+              if (device.sanitizedImei != null)
+                _buildInfoItem(
+                  context,
+                  'IMEI',
+                  device.sanitizedImei!,
+                  copyValue: device.sanitizedImei!,
+                )
               else if (isIos)
-                _buildInfoItem('Identifier', 'Unavailable in current device state'),
-              _buildInfoItem('Connection', device.connectionType),
+                _buildInfoItem(context, 'IMEI', 'Unavailable in current device state'),
+              if (device.sanitizedUdid != null)
+                _buildInfoItem(
+                  context,
+                  'UDID (masked)',
+                  DeviceInfo.maskValue(device.sanitizedUdid!),
+                  copyValue: device.sanitizedUdid!,
+                ),
+              _buildInfoItem(context, 'Connection', device.connectionType),
             ],
           ),
 
@@ -375,7 +402,12 @@ class DeviceCard extends StatelessWidget {
     );
   }
 
-  Widget _buildInfoItem(String label, String value) {
+  Widget _buildInfoItem(
+    BuildContext context,
+    String label,
+    String value, {
+    String? copyValue,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -390,13 +422,41 @@ class DeviceCard extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 2),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-            color: AppColors.textPrimary,
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textPrimary,
+              ),
+            ),
+            if (copyValue != null && copyValue.isNotEmpty) ...[
+              const SizedBox(width: 4),
+              InkWell(
+                borderRadius: BorderRadius.circular(4),
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: copyValue));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('$label copied to clipboard'),
+                      duration: const Duration(seconds: 2),
+                    ),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Icon(
+                    Icons.copy_rounded,
+                    size: 13,
+                    color: AppColors.iphoneBlue,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
       ],
     );

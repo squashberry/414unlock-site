@@ -14,6 +14,7 @@ import '../../widgets/log_viewer_dialog.dart';
 import '../../widgets/settings_dialog.dart';
 import '../../widgets/startup_logo_animation.dart';
 import '../auth/auth_page_view.dart';
+import '../auth/order_authorization_view.dart';
 import '../device_connection/android_state_view.dart';
 import '../device_connection/device_connection_view.dart';
 import '../handoff/partner_handoff_view.dart';
@@ -28,6 +29,7 @@ enum FlowStep {
   prerequisites,
   deviceConnection,
   auth,
+  orderAuthorization,
   unlockOperation,
   partnerHandoff,
   result,
@@ -110,11 +112,18 @@ class _MainFlowShellState extends State<MainFlowShell> {
   void _onDeviceConnectionContinue() {
     final dev = widget.detectionService.currentDevice;
     if (dev != null) {
-      // For iPhone workflow, proceed to dedicated unlock operation
       if (widget.variant == AppBrandVariant.iphone) {
-        setState(() {
-          _currentStep = FlowStep.unlockOperation;
-        });
+        if (widget.authService != null) {
+          setState(() {
+            _currentStep = widget.authService!.isAuthenticated
+                ? FlowStep.orderAuthorization
+                : FlowStep.auth;
+          });
+        } else {
+          setState(() {
+            _currentStep = FlowStep.unlockOperation;
+          });
+        }
       } else {
         widget.engine.executeOperation(dev);
         setState(() {
@@ -125,7 +134,15 @@ class _MainFlowShellState extends State<MainFlowShell> {
   }
 
   void _onAuthCompleted() {
-    // Return directly to unlock operation after successful authentication
+    final dev = widget.detectionService.currentDevice;
+    setState(() {
+      _currentStep = (widget.authService != null && dev != null)
+          ? FlowStep.orderAuthorization
+          : FlowStep.deviceConnection;
+    });
+  }
+
+  void _onOrderAuthorized() {
     setState(() {
       _currentStep = FlowStep.unlockOperation;
     });
@@ -215,6 +232,9 @@ class _MainFlowShellState extends State<MainFlowShell> {
         break;
       case FlowStep.auth:
         stepLabel = 'Account Authorization';
+        break;
+      case FlowStep.orderAuthorization:
+        stepLabel = 'Order & Payment Check';
         break;
       case FlowStep.unlockOperation:
         stepLabel = 'Preparing Unlock';
@@ -314,6 +334,24 @@ class _MainFlowShellState extends State<MainFlowShell> {
           key: const ValueKey('auth_page'),
           authService: widget.authService!,
           onAuthenticated: _onAuthCompleted,
+          onBack: () => setState(() => _currentStep = FlowStep.deviceConnection),
+        );
+
+      case FlowStep.orderAuthorization:
+        final authDev = widget.detectionService.currentDevice;
+        if (authDev == null || widget.authService == null) {
+          return Center(
+            child: AppButton(
+              text: 'Return to Connection',
+              onPressed: () => setState(() => _currentStep = FlowStep.deviceConnection),
+            ),
+          );
+        }
+        return OrderAuthorizationView(
+          key: const ValueKey('order_authorization'),
+          authService: widget.authService!,
+          device: authDev,
+          onAuthorized: _onOrderAuthorized,
           onBack: () => setState(() => _currentStep = FlowStep.deviceConnection),
         );
 

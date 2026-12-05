@@ -137,9 +137,10 @@ const DEFAULT_SITE_CONTROLS = Object.freeze({
   serviceMode:false, serviceMessage:"We're carrying out scheduled maintenance. Please check back shortly.",
   returnAt:0, geoRestriction:true, signupEnabled:true, loginEnabled:true,
   paymentsEnabled:true, supportEnabled:true, newOrdersEnabled:true,
-  appLatestVersion:"0.0.0", appMinimumVersion:"0.0.0",
-  appReleaseUrl:"https://github.com/squashberry/414unlock-site/releases/latest",
-  appReleaseNotes:"", appForceUpdate:false, appPublishedAt:0
+  appLatestVersion:"1.0.1", appMinimumVersion:"1.0.0",
+  appReleaseUrl:"https://github.com/squashberry/414unlock-site/releases/latest/download/414Unlock_Setup.exe",
+  appReleaseNotes:"414Unlock v1.0.1: Enhanced activation-locked iPhone detection, full device details, order verification, and production website integration.",
+  appForceUpdate:false, appPublishedAt:1794435600
 });
 async function readSiteControls(env) {
   const out={...DEFAULT_SITE_CONTROLS};
@@ -1761,43 +1762,124 @@ async function verifyPaymentCode(request, env, headers) {
 async function checkDevicePayment(request, env, headers, url) {
   try {
     const user = await readToken(request, env);
-    const identifierKind = String(url.searchParams.get("identifierKind") || "").trim().toLowerCase();
-    const rawIdentifier = String(url.searchParams.get("identifier") || "").trim();
-    const identifier = rawIdentifier.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
-    if (!["serial", "imei", "udid"].includes(identifierKind)) {
-      throw new ApiError(400, "INVALID_IDENTIFIER_KIND", "Supply a supported serial, IMEI, or UDID identifier type.");
-    }
-    if (identifierKind === "imei" && !/^\d{14,16}$/.test(identifier)) {
-      throw new ApiError(400, "INVALID_DEVICE_IDENTIFIER", "The detected IMEI format is invalid.");
-    }
-    if (identifierKind === "serial" && !/^[A-Z0-9]{6,64}$/.test(identifier)) {
-      throw new ApiError(400, "INVALID_DEVICE_IDENTIFIER", "The detected serial number format is invalid.");
-    }
-    if (identifierKind === "udid" && !/^[A-Z0-9]{20,64}$/.test(identifier)) {
-      throw new ApiError(400, "INVALID_DEVICE_IDENTIFIER", "The detected UDID format is invalid.");
+    const normalizeIdent = (kind, raw) => {
+      const cleaned = String(raw || "").trim().replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+      if (!cleaned) return "";
+      if (kind === "imei" && !/^\d{14,16}$/.test(cleaned)) {
+        throw new ApiError(400, "INVALID_DEVICE_IDENTIFIER", "The detected IMEI format is invalid.");
+      }
+      if (kind === "serial" && !/^[A-Z0-9]{6,64}$/.test(cleaned)) {
+        throw new ApiError(400, "INVALID_DEVICE_IDENTIFIER", "The detected serial number format is invalid.");
+      }
+      if (kind === "udid" && !/^[A-Z0-9]{20,64}$/.test(cleaned)) {
+        throw new ApiError(400, "INVALID_DEVICE_IDENTIFIER", "The detected UDID format is invalid.");
+      }
+      return cleaned;
+    };
+
+    const candidates = [];
+    const singleKind = String(url.searchParams.get("identifierKind") || "").trim().toLowerCase();
+    const singleRaw = String(url.searchParams.get("identifier") || "").trim();
+    if (singleKind || singleRaw) {
+      if (!["serial", "imei", "udid"].includes(singleKind)) {
+        throw new ApiError(400, "INVALID_IDENTIFIER_KIND", "Supply a supported serial, IMEI, or UDID identifier type.");
+      }
+      const norm = normalizeIdent(singleKind, singleRaw);
+      if (!norm) {
+        throw new ApiError(400, "INVALID_DEVICE_IDENTIFIER", "Supply a valid device identifier.");
+      }
+      candidates.push({ kind: singleKind, identifier: norm });
     }
 
-    const fingerprint = await keyedHash("device:" + identifierKind + ":" + identifier, env);
-    const binding = env.DB.prepare(
-      "SELECT id,status,created_at FROM payment_sessions WHERE user_id=? AND identifier_kind=? AND identifier_fingerprint=? ORDER BY created_at DESC LIMIT 1"
-    ).bind(user.id, identifierKind, fingerprint);
-    const verifiedQuery = env.DB.prepare(
-      "SELECT id,status,paid_at,device_model FROM payment_sessions WHERE user_id=? AND identifier_kind=? AND identifier_fingerprint=? AND status='verified' ORDER BY paid_at DESC LIMIT 1"
-    ).bind(user.id, identifierKind, fingerprint);
-    const [latest, verified] = await Promise.all([binding.first(), verifiedQuery.first()]);
-    const paid = Boolean(verified);
-    const deviceRegistered = Boolean(latest);
+    for (const kind of ["serial", "imei", "udid"]) {
+      const val = url.searchParams.get(kind);
+      if (val && val.trim()) {
+        const norm = normalizeIdent(kind, val);
+        if (norm && !candidates.some((c) => c.kind === kind && c.identifier === norm)) {
+          candidates.push({ kind, identifier: norm });
+        }
+      }
+    }
+
+    if (!candidates.length) {
+      throw new ApiError(400, "INVALID_IDENTIFIER_KIND", "Supply a supported serial, IMEI, or UDID identifier type.");
+    }
+
+    const activeOrderStatuses = new Set(["submitted", "registered", "processing", "completed"]);
+    let latestSession = null;
+    let latestOrder = null;
+
+    for (const { kind, identifier } of candidates) {
+      // 1. Check service_orders (dashboard wallet unlock orders use 'serial' or 'imei')
+      if (kind === "serial" || kind === "imei") {
+        const orderFp = await keyedHash("wallet-order:" + kind + ":" + identifier, env);
+        const activeOrder = await env.DB.prepare(
+          "SELECT id,status,device_model,created_at,updated_at FROM service_orders WHERE user_id=? AND service_key='unlock' AND identifier_kind=? AND identifier_fingerprint=? AND status IN ('submitted','registered','processing','completed') ORDER BY created_at DESC LIMIT 1"
+        ).bind(user.id, kind, orderFp).first();
+        if (activeOrder) {
+          return json({
+            ok: true,
+            paid: true,
+            deviceRegistered: true,
+            canRetry: true,
+            status: "verified",
+            orderStatus: activeOrder.status,
+            orderId: activeOrder.id,
+            deviceModel: activeOrder.device_model,
+            matchedIdentifierKind: kind,
+            message: "An active paid unlock order (" + activeOrder.status + ") exists for this device on your account."
+          }, 200, headers);
+        }
+
+        if (!latestOrder) {
+          const anyOrder = await env.DB.prepare(
+            "SELECT id,status,device_model,created_at FROM service_orders WHERE user_id=? AND service_key='unlock' AND identifier_kind=? AND identifier_fingerprint=? ORDER BY created_at DESC LIMIT 1"
+          ).bind(user.id, kind, orderFp).first();
+          if (anyOrder) latestOrder = { ...anyOrder, kind };
+        }
+      }
+
+      // 2. Check payment_sessions (checkout payment sessions)
+      const sessionFp = await keyedHash("device:" + kind + ":" + identifier, env);
+      const verifiedSession = await env.DB.prepare(
+        "SELECT id,status,paid_at,device_model FROM payment_sessions WHERE user_id=? AND identifier_kind=? AND identifier_fingerprint=? AND status='verified' ORDER BY paid_at DESC LIMIT 1"
+      ).bind(user.id, kind, sessionFp).first();
+      if (verifiedSession) {
+        return json({
+          ok: true,
+          paid: true,
+          deviceRegistered: true,
+          canRetry: true,
+          status: "verified",
+          sessionId: verifiedSession.id,
+          deviceModel: verifiedSession.device_model,
+          matchedIdentifierKind: kind,
+          message: "A verified payment exists for this device on your account. You can retry without paying again."
+        }, 200, headers);
+      }
+
+      if (!latestSession) {
+        const anySession = await env.DB.prepare(
+          "SELECT id,status,created_at FROM payment_sessions WHERE user_id=? AND identifier_kind=? AND identifier_fingerprint=? ORDER BY created_at DESC LIMIT 1"
+        ).bind(user.id, kind, sessionFp).first();
+        if (anySession) latestSession = { ...anySession, kind };
+      }
+    }
+
+    const registered = Boolean(latestOrder || latestSession);
+    const fallbackStatus = latestOrder ? latestOrder.status : (latestSession ? latestSession.status : "not_found");
     return json({
       ok: true,
-      paid,
-      deviceRegistered,
-      canRetry: paid,
-      status: paid ? "verified" : (latest ? latest.status : "not_found"),
-      message: paid
-        ? "A verified payment exists for this device on your account. You can retry without paying again."
-        : (latest
-          ? "This device has a payment session, but no verified payment was found. Complete payment before retrying."
-          : "No verified payment was found for this device on your account.")
+      paid: false,
+      deviceRegistered: registered,
+      canRetry: false,
+      status: fallbackStatus,
+      orderStatus: latestOrder ? latestOrder.status : null,
+      message: latestOrder
+        ? "An earlier order for this device was " + latestOrder.status + ". Submit a new unlock order before continuing."
+        : (latestSession
+          ? "This device has a payment session, but no verified payment was found. Complete payment or submit an unlock order on your dashboard."
+          : "No paid unlock order was found for this device on your account. Register and submit an order on your dashboard.")
     }, 200, headers);
   } catch (error) { throwOrReturn(error, headers); }
 }

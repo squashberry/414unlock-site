@@ -80,14 +80,17 @@ class AppleDeviceDetectionService extends DeviceDetectionService {
 
       // Reset absence counter as a device is present on USB bus
       _consecutiveAbsences = 0;
-      final raw = rawDevices.first;
+      final raw = _selectPrimaryRawDevice(rawDevices);
 
       String name = 'Apple iPhone';
       String? model;
       String? modelIdentifier = raw.productType;
       String? chipFamily = raw.chipFamily;
       String? osVersion;
-      String? serialNumber = raw.serialNumber;
+      String? hardwareSerial;
+      String? imei;
+      String? udid = raw.serialNumber;
+      String? resolvedCpid = raw.cpid;
       LockdownStatus lockdownStatus = LockdownStatus.available;
 
       if (raw.mode == DeviceMode.recovery || raw.mode == DeviceMode.dfu) {
@@ -106,7 +109,10 @@ class AppleDeviceDetectionService extends DeviceDetectionService {
               model = recInfo.model;
             }
             if (recInfo.serialNumber != null && recInfo.serialNumber!.isNotEmpty) {
-              serialNumber = recInfo.serialNumber;
+              hardwareSerial = recInfo.serialNumber;
+            }
+            if (recInfo.cpid != null && recInfo.cpid!.isNotEmpty) {
+              resolvedCpid = recInfo.cpid;
             }
             if (recInfo.chipFamily != null) {
               chipFamily = recInfo.chipFamily;
@@ -134,10 +140,10 @@ class AppleDeviceDetectionService extends DeviceDetectionService {
         } catch (_) {}
 
         if (usbmuxEntries.isNotEmpty) {
-          serialNumber = usbmuxEntries.first.serialNumber;
+          udid = usbmuxEntries.first.serialNumber;
 
           // 3. Query Lockdown service via usbmuxd tunnel for public keys
-          // Queries individual public keys (ProductType, ProductVersion, etc.)
+          // Queries individual public keys (ProductType, ProductVersion, SerialNumber, IMEI, etc.)
           // which succeed even on Activation-locked / Hello-screen devices without pairing.
           try {
             final (lockdownInfo, errorReason) = await AppleUsbmuxClient.queryLockdownWithRawResponse(
@@ -153,6 +159,15 @@ class AppleDeviceDetectionService extends DeviceDetectionService {
               if (lockdownInfo.productVersion.isNotEmpty) {
                 osVersion = lockdownInfo.productVersion;
               }
+              if (lockdownInfo.serialNumber != null && lockdownInfo.serialNumber!.isNotEmpty) {
+                hardwareSerial = lockdownInfo.serialNumber;
+              }
+              if (lockdownInfo.imei != null && lockdownInfo.imei!.isNotEmpty) {
+                imei = lockdownInfo.imei;
+              }
+              if (lockdownInfo.udid != null && lockdownInfo.udid!.isNotEmpty) {
+                udid = lockdownInfo.udid;
+              }
               if (lockdownInfo.deviceName != null && lockdownInfo.deviceName!.isNotEmpty) {
                 name = lockdownInfo.deviceName!;
               } else if (model != null) {
@@ -164,47 +179,59 @@ class AppleDeviceDetectionService extends DeviceDetectionService {
               } else {
                 lockdownStatus = LockdownStatus.available;
               }
-            } else {
-              // Lockdownd direct query yielded no keys; check optional ideviceinfo helper
-              final idev = await ExternalIdeviceTools.queryDeviceInfo();
-              if (idev != null) {
-                if (idev.productType != null) {
-                  modelIdentifier = idev.productType;
-                  model = AppleDeviceDatabase.mapProductType(idev.productType!);
-                }
-                if (idev.productVersion != null) {
-                  osVersion = idev.productVersion;
-                }
-                if (idev.deviceName != null && idev.deviceName!.isNotEmpty) {
-                  name = idev.deviceName!;
-                }
-              }
-
-              if (errorReason == 'TIMEOUT') {
-                lockdownStatus = LockdownStatus.timeout;
-              } else {
-                // Device is present on USB at Setup / Activation Lock screen
-                lockdownStatus = LockdownStatus.setupScreen;
-              }
+            } else if (errorReason == 'TIMEOUT') {
+              lockdownStatus = LockdownStatus.timeout;
             }
           } catch (e) {
             AppLogger().warning('Lockdown query exception: $e');
             lockdownStatus = LockdownStatus.setupScreen;
           }
-        } else {
-          // Usbmuxd returned no devices, but native USB detected Apple hardware!
-          final idev = await ExternalIdeviceTools.queryDeviceInfo();
+        }
+
+        // Fallback/Supplement via ideviceinfo helper if any key details are still missing
+        if (modelIdentifier == null ||
+            osVersion == null ||
+            hardwareSerial == null ||
+            imei == null) {
+          final idev = await ExternalIdeviceTools.queryDeviceInfo(udid: udid);
           if (idev != null) {
-            if (idev.productType != null) {
+            if ((modelIdentifier == null || modelIdentifier.isEmpty) &&
+                idev.productType != null &&
+                idev.productType!.isNotEmpty) {
               modelIdentifier = idev.productType;
               model = AppleDeviceDatabase.mapProductType(idev.productType!);
             }
-            if (idev.productVersion != null) {
+            if ((osVersion == null || osVersion.isEmpty) &&
+                idev.productVersion != null &&
+                idev.productVersion!.isNotEmpty) {
               osVersion = idev.productVersion;
             }
+            if ((hardwareSerial == null || hardwareSerial.isEmpty) &&
+                idev.serialNumber != null &&
+                idev.serialNumber!.isNotEmpty) {
+              hardwareSerial = idev.serialNumber;
+            }
+            if ((imei == null || imei.isEmpty) &&
+                idev.imei != null &&
+                idev.imei!.isNotEmpty) {
+              imei = idev.imei;
+            }
+            if ((udid == null || udid.isEmpty) &&
+                idev.uniqueDeviceId != null &&
+                idev.uniqueDeviceId!.isNotEmpty) {
+              udid = idev.uniqueDeviceId;
+            }
+            if ((name == 'Apple iPhone' || name.isEmpty) &&
+                idev.deviceName != null &&
+                idev.deviceName!.isNotEmpty) {
+              name = idev.deviceName!;
+            }
+            if (idev.activationState == 'Unactivated') {
+              lockdownStatus = LockdownStatus.setupScreen;
+            } else if (modelIdentifier != null && lockdownStatus == LockdownStatus.timeout) {
+              lockdownStatus = LockdownStatus.available;
+            }
           }
-
-          lockdownStatus = LockdownStatus.setupScreen;
         }
 
         if (model == null && modelIdentifier != null) {
@@ -220,16 +247,36 @@ class AppleDeviceDetectionService extends DeviceDetectionService {
         }
       }
 
+      // Extract CPID from UDID if USB parent serial was unavailable (e.g. 00008110-000A...)
+      if (resolvedCpid == null && udid != null) {
+        final cleanUdid = udid.replaceAll('-', '').trim().toUpperCase();
+        if (cleanUdid.length == 24 && cleanUdid.startsWith('0000')) {
+          resolvedCpid = cleanUdid.substring(4, 8);
+        }
+      }
+
       // Preserve previously verified details on transient query failure if still on same device
-      if (modelIdentifier == null &&
-          _currentDevice != null &&
-          _currentDevice!.serialNumber == serialNumber) {
-        modelIdentifier = _currentDevice!.modelIdentifier;
-        osVersion = _currentDevice!.osVersion;
-        model = _currentDevice!.model;
-        name = _currentDevice!.name;
-        if (_currentDevice!.lockdownStatus == LockdownStatus.available ||
-            _currentDevice!.lockdownStatus == LockdownStatus.setupScreen) {
+      final primaryId = hardwareSerial ?? udid;
+      final sameDevice = _currentDevice != null &&
+          ((primaryId != null &&
+                  (_currentDevice!.serialNumber == primaryId ||
+                      _currentDevice!.udid == udid)) ||
+              (_currentDevice!.hardwareId == raw.instanceId && primaryId != null));
+      if (sameDevice) {
+        modelIdentifier ??= _currentDevice!.modelIdentifier;
+        osVersion ??= _currentDevice!.osVersion;
+        hardwareSerial ??= _currentDevice!.sanitizedSerial;
+        imei ??= _currentDevice!.imei;
+        udid ??= _currentDevice!.udid;
+        if (model == null || model == 'Apple iPhone') {
+          model = _currentDevice!.model;
+        }
+        if (name == 'Apple Mobile Device USB Device' || name == 'Apple iPhone') {
+          name = _currentDevice!.name;
+        }
+        if (modelIdentifier != null &&
+            (_currentDevice!.lockdownStatus == LockdownStatus.available ||
+                _currentDevice!.lockdownStatus == LockdownStatus.setupScreen)) {
           lockdownStatus = _currentDevice!.lockdownStatus;
         }
       }
@@ -238,10 +285,11 @@ class AppleDeviceDetectionService extends DeviceDetectionService {
       if (chipFamily == null && modelIdentifier != null) {
         chipFamily = AppleDeviceDatabase.lookupChipFamilyByProductType(modelIdentifier);
       }
-      if (chipFamily == null && raw.cpid != null) {
-        chipFamily = AppleDeviceDatabase.lookupChipFamilyByCpid(raw.cpid!);
+      if (chipFamily == null && resolvedCpid != null) {
+        chipFamily = AppleDeviceDatabase.lookupChipFamilyByCpid(resolvedCpid);
       }
 
+      final effectiveSerial = hardwareSerial ?? udid;
       final statusDesc = raw.mode == DeviceMode.dfu
           ? 'DFU Diagnostic interface active — Restore device to reach Setup screen'
           : raw.mode == DeviceMode.recovery
@@ -253,6 +301,7 @@ class AppleDeviceDetectionService extends DeviceDetectionService {
         modelIdentifier: modelIdentifier,
         modelName: model,
         osVersion: osVersion,
+        chipFamilyHint: chipFamily,
         mode: raw.mode,
       );
 
@@ -262,7 +311,9 @@ class AppleDeviceDetectionService extends DeviceDetectionService {
         model: model,
         modelIdentifier: modelIdentifier,
         chipFamily: chipFamily ?? compatResult.chipFamily.label,
-        serialNumber: serialNumber,
+        serialNumber: effectiveSerial,
+        imei: imei,
+        udid: udid,
         osVersion: osVersion,
         mode: raw.mode,
         connectionType: 'USB (Lightning / Type-C)',
@@ -280,7 +331,7 @@ class AppleDeviceDetectionService extends DeviceDetectionService {
 
         AppLogger().hardware(
           'iPhone detected: ${detected.name} (${detected.mode.label})',
-          'Model ID: ${detected.modelIdentifier ?? "Unconfirmed"} · iOS: ${detected.osVersion ?? "Unconfirmed"} · Compatibility: ${compatResult.statusBadge}',
+          'Model ID: ${detected.modelIdentifier ?? "Unconfirmed"} · iOS: ${detected.osVersion ?? "Unconfirmed"} · SN: ${detected.sanitizedSerial != null ? DeviceInfo.maskValue(detected.sanitizedSerial!) : "Unavailable"} · IMEI: ${detected.sanitizedImei != null ? DeviceInfo.maskValue(detected.sanitizedImei!) : "Unavailable"} · Compatibility: ${compatResult.statusBadge}',
         );
       }
 
@@ -293,12 +344,30 @@ class AppleDeviceDetectionService extends DeviceDetectionService {
     }
   }
 
+  RawUsbDevice _selectPrimaryRawDevice(List<RawUsbDevice> devices) {
+    for (final d in devices) {
+      if (!d.instanceId.toUpperCase().contains('&MI_') &&
+          d.serialNumber != null &&
+          d.serialNumber!.isNotEmpty) {
+        return d;
+      }
+    }
+    for (final d in devices) {
+      if (d.serialNumber != null && d.serialNumber!.isNotEmpty) {
+        return d;
+      }
+    }
+    return devices.first;
+  }
+
   bool _hasDeviceChanged(DeviceInfo? oldDev, DeviceInfo? newDev) {
     if (oldDev == null && newDev == null) return false;
     if (oldDev == null || newDev == null) return true;
     return oldDev.hardwareId != newDev.hardwareId ||
         oldDev.mode != newDev.mode ||
         oldDev.serialNumber != newDev.serialNumber ||
+        oldDev.imei != newDev.imei ||
+        oldDev.udid != newDev.udid ||
         oldDev.modelIdentifier != newDev.modelIdentifier ||
         oldDev.osVersion != newDev.osVersion ||
         oldDev.lockdownStatus != newDev.lockdownStatus;

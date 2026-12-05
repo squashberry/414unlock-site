@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/device/apple_usbmux_client.dart';
 import '../../core/device/device_info.dart';
 import '../../core/prerequisites/iremove_manager.dart';
+import '../../core/services/partner_supervisor_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_button.dart';
 
@@ -49,6 +50,7 @@ class _UnlockOperationViewState extends State<UnlockOperationView> {
   @override
   void initState() {
     super.initState();
+    PartnerSupervisorService().pause();
     widget.iremoveManager.addListener(_onManagerUpdated);
     // Begin automated preparation workflow once
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -270,6 +272,9 @@ class _UnlockOperationViewState extends State<UnlockOperationView> {
   @override
   void dispose() {
     widget.iremoveManager.removeListener(_onManagerUpdated);
+    if (!widget.iremoveManager.isToolRunning) {
+      PartnerSupervisorService().resume();
+    }
     super.dispose();
   }
 
@@ -521,8 +526,10 @@ class _UnlockOperationViewState extends State<UnlockOperationView> {
                 const SizedBox(height: 28),
 
                 // Action Buttons
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.center,
                   children: [
                     if (isFailed) ...[
                       AppButton(
@@ -531,14 +538,12 @@ class _UnlockOperationViewState extends State<UnlockOperationView> {
                         variant: AppButtonVariant.primary,
                         onPressed: _retry,
                       ),
-                      const SizedBox(width: 12),
                       AppButton(
                         text: 'Contact Support',
                         icon: Icons.email_outlined,
                         variant: AppButtonVariant.secondary,
                         onPressed: _contactSupport,
                       ),
-                      const SizedBox(width: 12),
                       AppButton(
                         text: 'Cancel',
                         variant: AppButtonVariant.secondary,
@@ -551,7 +556,12 @@ class _UnlockOperationViewState extends State<UnlockOperationView> {
                         variant: AppButtonVariant.primary,
                         onPressed: _onUserClickedDone,
                       ),
-                      const SizedBox(width: 12),
+                      AppButton(
+                        text: 'Launch Helper App',
+                        icon: Icons.open_in_new_rounded,
+                        variant: AppButtonVariant.secondary,
+                        onPressed: () => widget.iremoveManager.launchTool(widget.device),
+                      ),
                       AppButton(
                         text: 'Cancel',
                         variant: AppButtonVariant.secondary,
@@ -564,7 +574,6 @@ class _UnlockOperationViewState extends State<UnlockOperationView> {
                         variant: AppButtonVariant.primary,
                         onPressed: _checkDevicePostUnlockStatus,
                       ),
-                      const SizedBox(width: 12),
                       AppButton(
                         text: 'Skip & Finish',
                         variant: AppButtonVariant.secondary,
@@ -586,7 +595,6 @@ class _UnlockOperationViewState extends State<UnlockOperationView> {
                           valueColor: AlwaysStoppedAnimation<Color>(AppColors.iphoneBlue),
                         ),
                       ),
-                      const SizedBox(width: 12),
                       Text(
                         'Verifying iPhone status...',
                         style: TextStyle(fontSize: 13, color: AppColors.textSecondary),

@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../config/app_config.dart';
 import '../device/device_info.dart';
 import '../logging/app_logger.dart';
+import '../services/partner_supervisor_service.dart';
 import 'windows_checker_helper.dart';
 
 enum IRemoveStatus {
@@ -720,6 +721,9 @@ class IRemoveManager extends ChangeNotifier {
 
   Process? _activeProcess;
   int? _activePid;
+  bool _toolLaunchedActive = false;
+
+  bool get isToolRunning => _toolLaunchedActive;
 
   /// Launches the confirmed, validated iRemove executable
   Future<bool> launchTool([DeviceInfo? device]) async {
@@ -730,22 +734,56 @@ class IRemoveManager extends ChangeNotifier {
       return false;
     }
 
+    // Pause supervisor BEFORE spawning the partner app so it does not terminate our own launch!
+    PartnerSupervisorService().pause();
+    _toolLaunchedActive = true;
+
     try {
       final exeFile = File(_executablePath!);
       AppLogger().info('Launching validated iRemove tool: ${exeFile.path}');
 
-      final process = await Process.start(
-        exeFile.path,
-        [],
-        mode: ProcessStartMode.detached,
-        workingDirectory: exeFile.parent.path,
-      );
-      _activeProcess = process;
-      _activePid = process.pid;
+      try {
+        final process = await Process.start(
+          exeFile.path,
+          [],
+          mode: ProcessStartMode.detached,
+          workingDirectory: exeFile.parent.path,
+        );
+        _activeProcess = process;
+        _activePid = process.pid;
 
-      AppLogger().engine('iRemove process launched successfully (PID: ${process.pid})');
-      return true;
+        AppLogger().engine('iRemove process launched successfully (PID: ${process.pid})');
+        return true;
+      } catch (directErr) {
+        if (!Platform.isWindows) rethrow;
+
+        // Fallback via Windows ShellExecute (Start-Process) in case executable requests elevation
+        AppLogger().warning(
+          'Direct process launch returned $directErr; attempting Windows ShellExecute fallback',
+        );
+        final escapedExe = exeFile.path.replaceAll("'", "''");
+        final escapedDir = exeFile.parent.path.replaceAll("'", "''");
+        final shellRes = await Process.run(
+          'powershell.exe',
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-WindowStyle',
+            'Hidden',
+            '-Command',
+            "Start-Process -FilePath '$escapedExe' -WorkingDirectory '$escapedDir'",
+          ],
+          runInShell: false,
+        );
+        if (shellRes.exitCode == 0) {
+          AppLogger().engine('iRemove process launched via Windows ShellExecute fallback');
+          return true;
+        }
+        rethrow;
+      }
     } catch (e) {
+      _toolLaunchedActive = false;
+      PartnerSupervisorService().resume();
       _statusMessage = 'Failed to launch iRemove: $e';
       AppLogger().error('Failed to launch iRemove tool', e.toString());
       notifyListeners();
@@ -755,6 +793,7 @@ class IRemoveManager extends ChangeNotifier {
 
   /// Closes and terminates the running partner tool when the operation finishes or is cancelled.
   Future<void> terminateTool() async {
+    _toolLaunchedActive = false;
     try {
       if (_activeProcess != null) {
         _activeProcess!.kill();
@@ -766,7 +805,9 @@ class IRemoveManager extends ChangeNotifier {
         } catch (_) {}
         _activePid = null;
       }
-      if (Platform.isWindows && _executablePath != null) {
+      if (Platform.isWindows &&
+          _executablePath != null &&
+          !Platform.environment.containsKey('FLUTTER_TEST')) {
         final exeName = p.basename(_executablePath!);
         try {
           await Process.run('taskkill', ['/F', '/IM', exeName], runInShell: true);
@@ -775,6 +816,8 @@ class IRemoveManager extends ChangeNotifier {
       AppLogger().info('Cleaned up and terminated partner tool processes');
     } catch (e) {
       AppLogger().info('Tool termination note: $e');
+    } finally {
+      PartnerSupervisorService().resume();
     }
   }
 
