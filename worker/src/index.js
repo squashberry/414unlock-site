@@ -67,6 +67,7 @@ export default {
       if (request.method === "POST" && path === "/api/auth/app-code") return await createAppCode(request, env, headers);
       if (request.method === "POST" && path === "/api/auth/redeem-app-code") return await redeemAppCode(request, env, headers);
       if (request.method === "GET" && path === "/api/wallet/overview") return await walletOverview(request, env, headers);
+      if (request.method === "POST" && path === "/api/wallet/gift-cards/redeem") return await redeemGiftCard(request, env, headers);
       if (request.method === "POST" && path === "/api/wallet/topups") return await createTopupRequest(request, env, headers);
       const submitTopupMatch = path.match(/^\/api\/wallet\/topups\/([a-f0-9]{32})\/submit-reference$/i);
       if (request.method === "POST" && submitTopupMatch) return await submitTopupReference(request, env, headers, submitTopupMatch[1]);
@@ -783,6 +784,59 @@ function publicWalletOrder(row) {
     updatedAt: row.updated_at
   };
 }
+
+async function redeemGiftCard(request, env, headers) {
+  try {
+    const user=await readToken(request,env),body=await readJson(request);
+    const compact=String(body.code||"").toUpperCase().replace(/[\s-]/g,"");
+    if(!/^414U[A-F0-9]{32}$/.test(compact))throw new ApiError(400,"INVALID_GIFT_CARD_CODE","Enter a valid 414Unlock gift-card code.");
+    const code="414U-"+compact.slice(4,12)+"-"+compact.slice(12,20)+"-"+compact.slice(20,28)+"-"+compact.slice(28,36);
+    const codeHash=await sha256Hex(code),now=Math.floor(Date.now()/1000);
+    await ensureWallet(user.id,env,now);
+    const prior=await env.DB.prepare("SELECT reservation_id,amount FROM gift_card_redemptions WHERE code_hash=? AND user_id=?").bind(codeHash,user.id).first();
+    if(prior){
+      await finalizeGiftCardReservation(env,prior.reservation_id,user.id);
+      const wallet=await env.DB.prepare("SELECT balance FROM wallets WHERE user_id=?").bind(user.id).first();
+      return json({ok:true,alreadyRedeemed:true,amount:Number(prior.amount),balance:Number(wallet?wallet.balance:0),message:"This gift card has already been added to your 414Unlock wallet."},200,headers);
+    }
+    if(!env.G4G_GIFTCARD_BRIDGE_SECRET||env.G4G_GIFTCARD_BRIDGE_SECRET.length<32)throw new ApiError(503,"GIFT_CARD_SERVICE_UNAVAILABLE","Gift-card redemption is temporarily unavailable. Please try again later.");
+    const bridgeUrl="https://thcxylgigshrcqthsdat.supabase.co/functions/v1/g4g-414unlock-giftcard-bridge";
+    let reservation;
+    try{
+      const response=await fetch(bridgeUrl,{method:"POST",headers:{"Content-Type":"application/json","x-414unlock-bridge-secret":env.G4G_GIFTCARD_BRIDGE_SECRET},body:JSON.stringify({action:"reserve",code,userId:user.id})});
+      reservation=await response.json().catch(()=>({}));
+      if(!response.ok||reservation.ok!==true){
+        const status=response.status===404?404:response.status===409?409:response.status>=500?503:400;
+        throw new ApiError(status,reservation.error||"GIFT_CARD_NOT_AVAILABLE",reservation.message||"This gift card is invalid, already used, or unavailable.");
+      }
+    }catch(error){if(error instanceof ApiError)throw error;throw new ApiError(503,"GIFT_CARD_SERVICE_UNAVAILABLE","We couldn't verify this gift card right now. Please try again.");}
+    const reservationId=String(reservation.reservationId||""),amount=Number(reservation.amount);
+    if(!/^[0-9a-f-]{36}$/i.test(reservationId)||!Number.isSafeInteger(amount)||amount<1||amount>100000)throw new ApiError(502,"GIFT_CARD_RESPONSE_INVALID","The gift-card service returned an invalid response. Please contact support.");
+    try{
+      await env.DB.prepare("INSERT INTO gift_card_redemptions (id,reservation_id,code_hash,user_id,amount,created_at) VALUES (?,?,?,?,?,?)").bind(randomHex(16),reservationId,codeHash,user.id,amount,now).run();
+    }catch(error){
+      const existing=await env.DB.prepare("SELECT user_id,reservation_id,amount FROM gift_card_redemptions WHERE code_hash=?").bind(codeHash).first();
+      if(existing&&existing.user_id===user.id){
+        await finalizeGiftCardReservation(env,existing.reservation_id,user.id);
+        const wallet=await env.DB.prepare("SELECT balance FROM wallets WHERE user_id=?").bind(user.id).first();
+        return json({ok:true,alreadyRedeemed:true,amount:Number(existing.amount),balance:Number(wallet?wallet.balance:0),message:"This gift card has already been added to your 414Unlock wallet."},200,headers);
+      }
+      try{await releaseGiftCardReservation(env,reservationId,user.id);}catch(_){}
+      if(existing)throw new ApiError(409,"GIFT_CARD_ALREADY_REDEEMED","This gift card has already been redeemed.");
+      throw error;
+    }
+    const wallet=await env.DB.prepare("SELECT balance FROM wallets WHERE user_id=?").bind(user.id).first();
+    let finalized=true;
+    try{await finalizeGiftCardReservation(env,reservationId,user.id);}catch(error){finalized=false;console.error("414Unlock gift-card finalization pending:",safeErrorCode(error));}
+    return json({ok:true,amount,balance:Number(wallet?wallet.balance:0),finalized,message:finalized?"Gift card redeemed successfully. Your 414Unlock wallet has been credited.":"Your wallet has been credited. Final gift-card confirmation is syncing; do not redeem the code again."},200,headers);
+  }catch(error){throwOrReturn(error,headers);}
+}
+async function giftCardBridgeAction(env,action,reservationId,userId){
+  const response=await fetch("https://thcxylgigshrcqthsdat.supabase.co/functions/v1/g4g-414unlock-giftcard-bridge",{method:"POST",headers:{"Content-Type":"application/json","x-414unlock-bridge-secret":env.G4G_GIFTCARD_BRIDGE_SECRET||""},body:JSON.stringify({action,reservationId,userId})});
+  const result=await response.json().catch(()=>({}));if(!response.ok||result.ok!==true)throw new Error(result.message||"Gift-card confirmation is unavailable.");return result;
+}
+async function finalizeGiftCardReservation(env,reservationId,userId){return giftCardBridgeAction(env,"finalize",reservationId,userId);}
+async function releaseGiftCardReservation(env,reservationId,userId){return giftCardBridgeAction(env,"release",reservationId,userId);}
 
 async function walletOverview(request, env, headers) {
   try {
