@@ -25,16 +25,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
-      CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
-      CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
       ADMIN_EMAIL: ${{ inputs.admin_email }}
       WORKERS_SUBDOMAIN: ${{ inputs.workers_subdomain }}
       SQUASHBERRYPAY_TOPUP_URL: ${{ vars.SQUASHBERRYPAY_TOPUP_URL }}
       WORKER_NAME: 414unlock-auth-api
       D1_NAME: 414unlock-auth
+      D1_DATABASE_ID: ${{ vars.D1_DATABASE_ID }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -49,33 +47,30 @@ jobs:
         run: |
           set -euo pipefail
           missing=()
-          [[ -z "$CLOUDFLARE_ACCOUNT_ID" ]] && missing+=("CLOUDFLARE_ACCOUNT_ID")
-          [[ -z "$CLOUDFLARE_API_TOKEN" ]] && missing+=("CLOUDFLARE_API_TOKEN")
-          [[ -z "$CLOUDINARY_CLOUD_NAME" ]] && missing+=("CLOUDINARY_CLOUD_NAME")
-          [[ -z "$CLOUDINARY_API_KEY" ]] && missing+=("CLOUDINARY_API_KEY")
-          [[ -z "$CLOUDINARY_API_SECRET" ]] && missing+=("CLOUDINARY_API_SECRET")
+          [[ -z "$CLOUDFLARE_ACCOUNT_ID" ]] && missing+=("CLOUDFLARE_ACCOUNT_ID repository variable")
+          [[ -z "$CLOUDFLARE_API_TOKEN" ]] && missing+=("CLOUDFLARE_API_TOKEN repository secret")
+          [[ -z "$D1_DATABASE_ID" ]] && missing+=("D1_DATABASE_ID repository variable")
           [[ -z "$ADMIN_EMAIL" ]] && missing+=("admin_email workflow input")
           [[ -z "$WORKERS_SUBDOMAIN" ]] && missing+=("workers_subdomain workflow input")
-          [[ -z "$SQUASHBERRYPAY_TOPUP_URL" ]] && missing+=("SQUASHBERRYPAY_TOPUP_URL repository variable")
           if (( ${#missing[@]} > 0 )); then
-            printf '::error::Missing required settings: %s\n' "${missing[*]}"
+            printf '::error::Missing required settings: %s\\n' "${missing[*]}"
             echo "No infrastructure changes have been made."
             exit 1
           fi
           if [[ ! "$CLOUDFLARE_ACCOUNT_ID" =~ ^[0-9a-fA-F]{32}$ ]]; then
-            echo "::error::CLOUDFLARE_ACCOUNT_ID must be the 32-character Cloudflare Account ID from the account you intend to deploy into."
+            echo "::error::CLOUDFLARE_ACCOUNT_ID must be the 32-character Cloudflare Account ID."
             exit 1
           fi
-          if [[ ! "$ADMIN_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]]; then
+          if [[ ! "$D1_DATABASE_ID" =~ ^[0-9a-fA-F-]{36}$ ]]; then
+            echo "::error::D1_DATABASE_ID must be the UUID of the existing production database."
+            exit 1
+          fi
+          if [[ ! "$ADMIN_EMAIL" =~ ^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$ ]]; then
             echo "::error::Enter a valid administrator email address."
             exit 1
           fi
           if [[ ! "$WORKERS_SUBDOMAIN" =~ ^[a-zA-Z0-9-]+$ ]]; then
             echo "::error::The workers.dev subdomain should contain only letters, digits and hyphens."
-            exit 1
-          fi
-          if [[ "$SQUASHBERRYPAY_TOPUP_URL" != https://* ]]; then
-            echo "::error::SQUASHBERRYPAY_TOPUP_URL must be an HTTPS SquashberryPay custom-amount checkout URL."
             exit 1
           fi
 
@@ -86,45 +81,13 @@ jobs:
           npm install --global wrangler@4
           wrangler whoami
 
-      - name: Reuse or provision the D1 database
+      - name: Confirm the existing production D1 database
         id: d1
         shell: bash
         run: |
           set -euo pipefail
-          LIST_FILE="$RUNNER_TEMP/d1-list.json"
-          wrangler d1 list --json > "$LIST_FILE"
-          DB_ID="$(node - "$LIST_FILE" "$D1_NAME" <<'NODE'
-          const fs = require('node:fs');
-          const file = process.argv[2], name = process.argv[3];
-          let parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-          if (!Array.isArray(parsed)) {
-            parsed = parsed.result || parsed.databases || parsed.items || parsed.data || [];
-          }
-          if (!Array.isArray(parsed)) parsed = [];
-          const db = parsed.find(x => [x.name, x.database_name].some(v => v === name));
-          process.stdout.write(db ? String(db.uuid || db.database_id || db.id || '') : '');
-          NODE
-          )"
-          if [[ -z "$DB_ID" ]]; then
-            echo "Creating missing D1 database: $D1_NAME"
-            wrangler d1 create "$D1_NAME" --location weur
-            wrangler d1 list --json > "$LIST_FILE"
-            DB_ID="$(node - "$LIST_FILE" "$D1_NAME" <<'NODE'
-          const fs = require('node:fs');
-          const file = process.argv[2], name = process.argv[3];
-          let parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
-          if (!Array.isArray(parsed)) parsed = parsed.result || parsed.databases || parsed.items || parsed.data || [];
-          if (!Array.isArray(parsed)) parsed = [];
-          const db = parsed.find(x => [x.name, x.database_name].some(v => v === name));
-          process.stdout.write(db ? String(db.uuid || db.database_id || db.id || '') : '');
-          NODE
-            )"
-          fi
-          if [[ ! "$DB_ID" =~ ^[0-9a-fA-F-]{36}$ ]]; then
-            echo "::error::Could not resolve a valid D1 database ID for $D1_NAME. No deployment was performed."
-            exit 1
-          fi
-          echo "database_id=$DB_ID" >> "$GITHUB_OUTPUT"
+          echo "Using the existing production D1 database: $D1_NAME"
+          echo "database_id=$D1_DATABASE_ID" >> "$GITHUB_OUTPUT"
 
       - name: Create deployment config in the runner workspace
         shell: bash
@@ -141,12 +104,12 @@ jobs:
           [vars]
           SITE_ORIGIN = "https://414unlock.pages.dev,https://squashberry.github.io"
           TERMS_VERSION = "2026-10-30"
+          CLOUDINARY_CLOUD_NAME = "jx9bpjdb"
 
           [[d1_databases]]
           binding = "DB"
           database_name = "414unlock-auth"
           database_id = "$D1_DATABASE_ID"
-          migrations_dir = "migrations"
 
           TOML
           test -s worker/wrangler.deploy.toml
@@ -155,11 +118,8 @@ jobs:
             exit 1
           } || true
 
-      - name: Apply tracked D1 migrations
-        shell: bash
-        run: |
-          set -euo pipefail
-          wrangler d1 migrations apply "$D1_NAME" --remote --config worker/wrangler.deploy.toml
+      # Production D1 predates Wrangler's migration ledger. Do not replay historical
+      # migrations during a routine Worker deployment; apply reviewed schema changes separately.
 
       - name: Deploy Worker code
         shell: bash
@@ -167,7 +127,7 @@ jobs:
           set -euo pipefail
           wrangler deploy --config worker/wrangler.deploy.toml
 
-      - name: Preserve existing secrets and configure Cloudinary and admin access
+      - name: Preserve existing secrets and configure administrator access
         shell: bash
         run: |
           set -euo pipefail
@@ -190,9 +150,12 @@ jobs:
           if ! has_secret DEVICE_DATA_ENCRYPTION_KEY; then
             openssl rand -hex 32 | wrangler secret put DEVICE_DATA_ENCRYPTION_KEY --name "$WORKER_NAME" --config worker/wrangler.deploy.toml
           fi
-          printf '%s' "$CLOUDINARY_CLOUD_NAME" | wrangler secret put CLOUDINARY_CLOUD_NAME --name "$WORKER_NAME" --config worker/wrangler.deploy.toml
-          printf '%s' "$CLOUDINARY_API_KEY" | wrangler secret put CLOUDINARY_API_KEY --name "$WORKER_NAME" --config worker/wrangler.deploy.toml
-          printf '%s' "$CLOUDINARY_API_SECRET" | wrangler secret put CLOUDINARY_API_SECRET --name "$WORKER_NAME" --config worker/wrangler.deploy.toml
+          for required_secret in CLOUDINARY_API_KEY CLOUDINARY_API_SECRET; do
+            if ! has_secret "$required_secret"; then
+              echo "::error::The existing Worker secret $required_secret is missing. Add it in Cloudflare before deploying."
+              exit 1
+            fi
+          done
           printf '%s' "$ADMIN_EMAIL" | wrangler secret put ADMIN_EMAILS --name "$WORKER_NAME" --config worker/wrangler.deploy.toml
 
       - name: Health-check production API
@@ -222,7 +185,7 @@ jobs:
             fi
             sleep 3
           done
-          echo "::error::Production API health check failed. Check Worker deployment and secrets. Response body:"
+          echo "::error::Production API health check failed. Check Worker deployment and existing Worker secrets. Response body:"
           cat "$BODY_FILE" || true
           exit 1
 
