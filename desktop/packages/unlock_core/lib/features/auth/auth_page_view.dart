@@ -1,9 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/auth/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/app_button.dart';
 
-class AuthPageView extends StatelessWidget {
+class AuthPageView extends StatefulWidget {
   final AuthService authService;
   final VoidCallback onAuthenticated;
   final VoidCallback onBack;
@@ -14,6 +15,75 @@ class AuthPageView extends StatelessWidget {
     required this.onAuthenticated,
     required this.onBack,
   });
+
+  @override
+  State<AuthPageView> createState() => _AuthPageViewState();
+}
+
+class _AuthPageViewState extends State<AuthPageView>
+    with WidgetsBindingObserver {
+  AuthService get authService => widget.authService;
+  VoidCallback get onAuthenticated => widget.onAuthenticated;
+  VoidCallback get onBack => widget.onBack;
+
+  Timer? _verificationPollTimer;
+  bool _isRefreshingVerification = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
+    // The user may approve the account in the external browser while this
+    // screen is still open. Keep checking until approval arrives.
+    _verificationPollTimer = Timer.periodic(
+      const Duration(seconds: 6),
+      (_) {
+        if (!mounted ||
+            !authService.isAuthenticated ||
+            authService.verificationState == VerificationState.approved) {
+          return;
+        }
+        _refreshVerificationStatus();
+      },
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshVerificationStatus();
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Refresh as soon as the user returns from the website/browser.
+    if (state == AppLifecycleState.resumed) {
+      _refreshVerificationStatus();
+    }
+  }
+
+  Future<void> _refreshVerificationStatus() async {
+    if (!mounted ||
+        !authService.isAuthenticated ||
+        _isRefreshingVerification) {
+      return;
+    }
+
+    setState(() => _isRefreshingVerification = true);
+    try {
+      await authService.refreshAccountStatus();
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshingVerification = false);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _verificationPollTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -217,6 +287,27 @@ class AuthPageView extends StatelessWidget {
 
                             // Verification Status Row
                             _buildVerificationBadge(verState, authService.verificationNote),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton.icon(
+                                onPressed: _isRefreshingVerification
+                                    ? null
+                                    : _refreshVerificationStatus,
+                                icon: _isRefreshingVerification
+                                    ? const SizedBox(
+                                        width: 14,
+                                        height: 14,
+                                        child: CircularProgressIndicator(strokeWidth: 2),
+                                      )
+                                    : const Icon(Icons.refresh_rounded, size: 16),
+                                label: Text(
+                                  _isRefreshingVerification
+                                      ? 'Checking approval...'
+                                      : 'Refresh verification status',
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                              ),
+                            ),
                             const SizedBox(height: 24),
 
                             // Continue button
