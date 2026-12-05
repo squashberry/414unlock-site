@@ -19,7 +19,7 @@ class AppUpdateService extends ChangeNotifier {
 
   /// Authoritative packaged application version.
   /// Must match pubspec.yaml version (1.0.1+2) and Runner.rc.
-  static const String currentAppVersion = '1.0.1';
+  static const String currentAppVersion = '1.0.2';
 
   Timer? _periodicTimer;
   UpdateCheckResult? _latestResult;
