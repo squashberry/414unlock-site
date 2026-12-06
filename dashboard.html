@@ -319,7 +319,7 @@
                         </svg>
                     </div>
                     <h2>Service request submitted!</h2>
-                    <p class="success-desc">Your request is queued for manual review. Our team will update the status shortly.</p>
+                    <p id="success-server-message" class="success-desc" role="status" aria-live="polite">Your request is queued for manual review. Our team will update the status shortly.</p>
                     
                     <div class="success-receipt">
                         <div class="receipt-row">
@@ -341,6 +341,14 @@
                         <div class="receipt-row">
                             <span>Amount Charged</span>
                             <strong id="success-amount">—</strong>
+                        </div>
+                        <div class="receipt-row">
+                            <span>Submitted</span>
+                            <strong id="success-created">—</strong>
+                        </div>
+                        <div class="receipt-row" id="success-balance-row" hidden>
+                            <span>Wallet balance after request</span>
+                            <strong id="success-balance">—</strong>
                         </div>
                         <div class="receipt-row">
                             <span>Status</span>
