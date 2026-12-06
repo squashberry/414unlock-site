@@ -71,6 +71,55 @@ function setVerification(status,note){
 
 function node(tag,cls,txt){var n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n;}
 
+function unlockStatusText(status){return ({submitted:"Request received",registered:"Registered",processing:"Unlock in progress",completed:"Successfully unlocked",rejected:"Unable to complete"})[status]||stateLabel(status);}
+function unlockStatusTransitions(status){return ({submitted:["registered","rejected"],registered:["processing","rejected"],processing:["completed","rejected"],completed:[],rejected:[]})[status]||[];}
+function renderUnlockerTools(item,main){
+ var tools=node("div","unlocker-tools");
+ tools.appendChild(node("p","unlocker-hint","Share a live status link with the device owner. Generating a new link invalidates the previous link."));
+ var actions=node("div","unlocker-actions-row");
+ var linkButton=node("button","unlocker-action","Generate customer link");
+ linkButton.type="button";
+ linkButton.addEventListener("click",function(){createCustomerStatusLink(item,linkButton,tools);});
+ actions.appendChild(linkButton);
+ var next=unlockStatusTransitions(item.status);
+ if(next.length){
+  var select=document.createElement("select");select.className="unlocker-status-select";select.setAttribute("aria-label","Next unlock status");
+  var placeholder=document.createElement("option");placeholder.value="";placeholder.textContent="Choose next status";select.appendChild(placeholder);
+  next.forEach(function(status){var option=document.createElement("option");option.value=status;option.textContent=unlockStatusText(status);select.appendChild(option);});
+  var updateButton=node("button","unlocker-action unlocker-action-secondary","Update status");updateButton.type="button";updateButton.disabled=true;
+  select.addEventListener("change",function(){updateButton.disabled=!select.value;});
+  updateButton.addEventListener("click",function(){updateUnlockerStatus(item,select,updateButton);});
+  actions.appendChild(select);actions.appendChild(updateButton);
+ }
+ tools.appendChild(actions);main.appendChild(tools);
+}
+async function createCustomerStatusLink(item,button,tools){
+ var oldText=button.textContent;button.disabled=true;button.textContent="Generating…";
+ try{
+  var result=await request("/api/orders/"+encodeURIComponent(item.id)+"/tracking-link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({})});
+  var old=tools.querySelector(".unlocker-share");if(old)old.remove();
+  var share=node("div","unlocker-share"),field=document.createElement("input");field.type="text";field.readOnly=true;field.value=result.url||"";field.setAttribute("aria-label","Customer unlock status link");
+  var copy=node("button","unlocker-action unlocker-action-secondary","Copy link");copy.type="button";
+  copy.addEventListener("click",async function(){
+   try{if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(field.value);copy.textContent="Copied";return;}}catch(_){}
+   field.focus();field.select();try{document.execCommand("copy");copy.textContent="Copied";}catch(_){copy.textContent="Select link";}
+  });
+  share.appendChild(field);share.appendChild(copy);share.appendChild(node("small","unlocker-expiry","Link expires "+dateText(result.expiresAt)+". A new link replaces this one."));
+  tools.appendChild(share);button.textContent="Refresh customer link";
+  setBanner("Customer status link created. Copy it and send it to the device owner.","success","Link ready");
+ }catch(err){button.textContent=oldText;setBanner(err.message||"Could not create the customer status link.","error","Unlocker action failed");}
+ finally{button.disabled=false;}
+}
+async function updateUnlockerStatus(item,select,button){
+ var next=select.value;if(!next)return;
+ var promptText=next==="completed"?"Mark this device as successfully unlocked?":next==="rejected"?"Mark this request as unable to complete? If it has not entered processing, the service charge will be refunded.":"Move this unlock request to "+unlockStatusText(next)+"?";
+ if(!window.confirm(promptText))return;
+ button.disabled=true;
+ try{
+  await request("/api/orders/"+encodeURIComponent(item.id)+"/status",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({status:next})});
+  await load();setBanner(next==="completed"?"The device is now marked successfully unlocked.":"Unlock status updated to "+unlockStatusText(next)+".","success","Status updated");
+ }catch(err){setBanner(err.message||"Could not update this unlock status.","error","Unlocker action failed");button.disabled=false;}
+}
 function renderRows(id,items,type){
     var host=el(id);host.textContent="";
     if(!items||!items.length){host.appendChild(node("div","empty-state",type==="transactions"?"No wallet activity yet.":type==="topups"?"No top-up requests yet.":"No service requests yet."));return;}
@@ -95,8 +144,9 @@ function renderRows(id,items,type){
         }else{
             main.appendChild(node("strong",null,(item.serviceName||serviceNames[item.serviceKey]||"Service")+" · "+(item.deviceModel||modelNames[item.modelKey]||"iPhone")));
             main.appendChild(node("p",null,(item.maskedIdentifier||"Identifier protected")+" · "+dateText(item.createdAt)));
-            main.appendChild(node("span","record-state "+item.status,item.serviceKey==="unlock"?stateLabel(item.status):stateLabel(item.status)));
+            main.appendChild(node("span","record-state "+item.status,item.serviceKey==="unlock"?unlockStatusText(item.status):stateLabel(item.status)));
             amount.textContent=fmt(item.amountDue);amount.classList.add("record-amount");
+            if(isUnlocker&&item.serviceKey==="unlock")renderUnlockerTools(item,main);
         }
         row.appendChild(main);row.appendChild(amount);host.appendChild(row);
     });
@@ -270,11 +320,20 @@ el("order-form").addEventListener("submit",async function(e){
             // Populate success view
             el("success-order-id").textContent = d.order.id || "—";
             el("success-service").textContent = d.order.serviceName || "iPhone Unlock";
-            el("success-model").textContent = d.order.deviceModel || modelNames[d.order.modelKey] || "iPhone";
+            el("success-model").textContent = d.order.deviceModel || d.order.modelName || modelNames[d.order.modelKey] || "iPhone";
             el("success-identifier").textContent = d.order.maskedIdentifier || "Protected";
             el("success-amount").textContent = fmt(d.order.amountDue);
             el("success-status").textContent = stateLabel(d.order.status || "pending");
             el("success-status").className = "badge badge-" + (d.order.status || "pending");
+            el("success-server-message").textContent = d.message || "Your service request was accepted and queued for manual review.";
+            el("success-created").textContent = dateText(d.order.createdAt);
+
+            var hasReturnedBalance = d.balance !== undefined && d.balance !== null && Number.isFinite(Number(d.balance));
+            el("success-balance-row").hidden = !hasReturnedBalance;
+            if (hasReturnedBalance) {
+                el("success-balance").textContent = fmt(d.balance);
+                el("wallet-balance").textContent = fmt(d.balance);
+            }
             
             // Hide form, show success
             el("request-form-container").hidden = true;
