@@ -7,7 +7,8 @@ var modelNames={iphone_6:"iPhone 5S / 6 / 6 Plus / 6S / 6S Plus / SE (1st gen)",
 var serviceNames={unlock:"iPhone unlock service",imei_check:"IMEI check"};
 function el(id){return document.getElementById(id);}
 function fmt(n){return "GMD "+Number(n||0).toLocaleString("en-GM",{maximumFractionDigits:0});}
-function detectIdentifierKind(value){var compact=String(value||"").trim().replace(/^(?:IMEI(?:\s*(?:NO\.?|NUMBER))?|SERIAL(?:\s*(?:NO\.?|NUMBER))?|S\/?N|SN)\s*[:#-]?\s*/i,"").replace(/[^a-zA-Z0-9]/g,"").toUpperCase();return /^\d{14,16}$/.test(compact)?"imei":"serial";}
+function normalizeDeviceIdentifier(value){return String(value||"").trim().replace(/^(?:IMEI(?:\s*(?:NO\.?|NUMBER))?|SERIAL(?:\s*(?:NO\.?|NUMBER))?|S\/?N|SN)\s*[:#-]?\s*/i,"").replace(/[^a-zA-Z0-9]/g,"").toUpperCase();}
+function detectIdentifierKind(value){var compact=normalizeDeviceIdentifier(value);return /^\d{14,16}$/.test(compact)?"imei":"serial";}
 function dateText(n){if(!n)return "—";try{return new Date(Number(n)*1000).toLocaleString();}catch(_){return "—";}}
 function stateLabel(s){return String(s||"pending").replace(/_/g," ").replace(/\b\w/g,function(x){return x.toUpperCase();});}
 function showMsg(id,txt,type){var n=el(id);if(!n)return;n.textContent=txt;n.className="portal-message show "+(type||"info");}
@@ -151,7 +152,7 @@ el("order-form").addEventListener("submit",async function(e){
     return;
   }
   if(!el("no-signal-confirmed").checked)return showMsg("order-message","Confirm that the listed service is Wi-Fi-only / no-signal.","error");
-  var payload={serviceType:"unlock",modelKey:el("model-key").value,deviceModel:el("exact-model").value.trim(),identifierKind:detectIdentifierKind(el("device-identifier").value),identifier:el("device-identifier").value.trim(),issueDescription:el("issue-description").value.trim(),fastService:el("fast-service").checked,ownershipConfirmed:true,noSignalConfirmed:true};
+  var payload={serviceType:"unlock",modelKey:el("model-key").value,deviceModel:el("exact-model").value.trim(),identifierKind:detectIdentifierKind(el("device-identifier").value),identifier:normalizeDeviceIdentifier(el("device-identifier").value),issueDescription:el("issue-description").value.trim(),fastService:el("fast-service").checked,ownershipConfirmed:true,noSignalConfirmed:true};
   if(!payload.deviceModel||payload.identifier.length<6||payload.issueDescription.length<3)return showMsg("order-message","Enter the exact device model, a valid serial/IMEI and service notes.","error");
   el("order-submit").disabled=true;
   try{
