@@ -977,9 +977,11 @@ async function createServiceOrder(request, env, headers) {
     const serviceKey = body.serviceType === "unlock" ? "unlock" : "";
     const modelKey = typeof body.modelKey === "string" ? body.modelKey.trim() : "";
     const deviceModel = typeof body.deviceModel === "string" ? body.deviceModel.trim().slice(0, 120) : "";
-    const identifierKind = typeof body.identifierKind === "string" ? body.identifierKind.trim().toLowerCase() : "";
+    const requestedIdentifierKind = typeof body.identifierKind === "string" ? body.identifierKind.trim().toLowerCase() : "";
     const rawIdentifier = typeof body.identifier === "string" ? body.identifier.trim() : "";
-    const identifier = rawIdentifier.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+    const identifierWithoutLabel = rawIdentifier.replace(/^(?:IMEI(?:\\s*(?:NO\\.?|NUMBER))?|SERIAL(?:\\s*(?:NO\\.?|NUMBER))?|S\\/?N|SN)\\s*[:#-]?\\s*/i, "");
+    const identifier = identifierWithoutLabel.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+    const identifierKind = /^\\d{14,16}$/.test(identifier) ? "imei" : requestedIdentifierKind;
     const issueDescription = typeof body.issueDescription === "string" ? body.issueDescription.trim().slice(0, 1000) : "";
     const ownershipConfirmed = body.ownershipConfirmed === true;
     const noSignalConfirmed = body.noSignalConfirmed === true;
