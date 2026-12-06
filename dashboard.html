@@ -1,287 +1,473 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1f8f"><meta name="robots" content="noindex,nofollow">
-<title>My wallet · 414Unlock</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Instrument+Sans:wght@400;500;600&display=swap">
-<script src="site-config.js"></script><script src="auth-session.js"></script><script src="geo-guard.js"></script><script defer src="dashboard.js"></script>
-<style>
-:root{--blue:#0b1f8f;--deep:#071463;--ink:#0d1337;--chalk:#eef1f8;--line:#d5dbec;--green:#17703a;--red:#cf1b2e;--mute:#586080;--disp:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;--body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
-*{box-sizing:border-box}[hidden]{display:none!important}html{scroll-behavior:smooth}
-body{margin:0;font:400 16px/1.55 var(--body);color:var(--ink);background:var(--chalk);-webkit-font-smoothing:antialiased}
-a{color:inherit;text-decoration:none}
-:focus-visible{outline:3px solid #7aa2ff;outline-offset:3px;border-radius:4px}
-.wrap{width:min(1180px,calc(100% - 48px));margin-inline:auto}
-h1,h2,h3{font-family:var(--disp);margin:0;letter-spacing:-.03em;line-height:1.05}
-.stripe{height:10px;background:linear-gradient(var(--red) 0 3px,#fff 3px 4px,var(--blue) 4px 6px,#fff 6px 7px,var(--green) 7px)}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:0 24px;border-radius:8px;font:600 16px var(--body);border:2px solid transparent;cursor:pointer;transition:background .15s,color .15s}
-.btn-w{background:#fff;color:var(--blue)}.btn-w:hover{background:#dfe6ff}
-.btn-o{border-color:#ffffff77;color:#fff}.btn-o:hover{background:#ffffff1f}
-.btn-b{background:var(--blue);color:#fff}.btn-b:hover{background:var(--deep)}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.band{background:var(--blue);color:#fff}
-.nav-in{display:flex;align-items:center;justify-content:space-between;height:76px}
-.brand{display:flex;align-items:center;gap:10px;font:800 21px var(--disp);letter-spacing:-.02em}
-.mark{background:#fff;color:var(--blue);border-radius:6px;padding:2px 8px;font-size:19px}
-nav{display:flex;align-items:center;gap:26px;font-size:15px;font-weight:500}
-nav a:not(.btn):hover{text-decoration:underline;text-underline-offset:5px}
-nav .btn{min-height:40px;padding:0 16px;font-size:15px}
-.top{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;padding-top:18px}
-.top h1{font-size:clamp(30px,4vw,44px);font-weight:800}
-.top p{margin:8px 0 0;color:#cdd6ff}
-.account-pill{display:flex;align-items:center;gap:10px;padding:7px 16px 7px 7px;background:var(--deep);border-radius:99px;font-size:14px;color:#dbe2ff;max-width:100%;overflow-wrap:anywhere}
-.account-pill span{flex:0 0 28px;height:28px;border-radius:50%;background:#fff;color:var(--blue);display:grid;place-items:center;font-weight:800}
-.hero-row{display:grid;grid-template-columns:7fr 5fr;gap:40px;padding:36px 0 60px}
-.bal-label{font-size:15px;font-weight:500;color:#cdd6ff}
-#wallet-balance{display:block;font:800 clamp(52px,8vw,96px)/1 var(--disp);letter-spacing:-.045em;margin:10px 0 14px;font-variant-numeric:tabular-nums}
-.bal p{margin:0;color:#cdd6ff;max-width:34em}
-.acts{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}
-.vcard{background:var(--deep);border-radius:20px;padding:26px;display:flex;flex-direction:column;justify-content:space-between;gap:20px}
-.vcard .lbl{font-size:14px;color:#aab6f0}
-.vcard h3{font-size:24px;font-weight:700;margin:6px 0 8px}
-.vcard p{margin:0;font-size:15px;color:#cdd6ff}
-.st{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;letter-spacing:.03em}
-.st i{width:10px;height:10px;border-radius:50%;background:#aab6f0}
-.vcard a{font-weight:600;text-decoration:underline;text-underline-offset:4px;font-size:15px}
-main{padding:48px 0 76px}
-.portal-banner{display:flex;flex-direction:column;gap:2px;padding:16px 20px;margin-bottom:28px;background:#fff6dc;border-left:5px solid #e0a800;border-radius:0 12px 12px 0;font-size:15px;color:#5c4700}
-.portal-banner strong{font:700 16px var(--disp);color:#3f3000}
-.portal-banner.error{background:#fdf0f1;border-color:var(--red);color:#7a1420}.portal-banner.error strong{color:#5a0d17}
-.portal-banner.success{background:#eaf6ee;border-color:var(--green);color:#114f2a}.portal-banner.success strong{color:#0c3a1e}
-.forms{display:grid;grid-template-columns:5fr 7fr;gap:28px;align-items:start}
-.panel{background:#fff;border-radius:18px;padding:30px}
-.ph{display:flex;gap:14px;align-items:flex-start;margin-bottom:22px}
-.n{flex:0 0 40px;height:40px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font:800 18px var(--disp)}
-.ph h2{font-size:26px;font-weight:750;margin-bottom:6px}
-.ph p{margin:0;color:var(--mute);font-size:15px}
-.field{margin:0 0 16px}
-label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
-input:not([type=checkbox]),select,textarea{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:10px;padding:10px 13px;font:inherit;font-size:16px;color:var(--ink);background:#fff}
-textarea{min-height:100px;resize:vertical}
-input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px #0b1f8f1f}
-small{display:block;font-size:13px;color:var(--mute);margin-top:6px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.chk{display:flex;gap:12px;align-items:flex-start;padding:14px;margin:0 0 12px;background:var(--chalk);border-radius:10px}
-.chk input{margin-top:4px;width:18px;height:18px;flex:0 0 18px;accent-color:var(--blue)}
-.chk label{margin:0;font-weight:500;font-size:14.5px;line-height:1.5}
-.quote{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--ink);color:#fff;border-radius:12px;padding:16px 20px;margin:18px 0 12px}
-.quote span{font-size:15px;color:#cdd6ff}.quote strong{font:800 32px var(--disp);letter-spacing:-.03em}
-.submit{width:100%;margin-top:6px}
-.portal-message{display:none;padding:12px 14px;border-radius:10px;font-size:14.5px;margin:12px 0}
-.portal-message.show{display:block}
-.portal-message.success{background:#eaf6ee;color:#114f2a}.portal-message.error{background:#fdf0f1;color:#7a1420}.portal-message.info{background:#e4e9ff;color:var(--deep)}
-.follow{border:2px dashed #9fb0ee;border-radius:14px;padding:18px;margin-top:20px;background:#f6f8ff}
-.follow h3{font-size:18px;margin-bottom:8px}
-.ref{font:800 24px var(--disp);letter-spacing:.02em;color:var(--blue);overflow-wrap:anywhere}
-.follow>p{font-size:14.5px;color:var(--mute);margin:10px 0 14px}
-.follow>.btn{margin:0 0 14px}
-.records{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px;margin-top:60px}
-.rec{min-width:0;border-top:2px solid var(--ink);padding-top:18px}
-.rec h2{font-size:24px;font-weight:750}
-.rec>p{margin:6px 0 12px;color:var(--mute);font-size:14.5px}
-.record-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:14px 0;border-top:1px solid var(--line);align-items:start}
-.record-main strong{display:block;font-size:15px;overflow-wrap:anywhere}
-.record-main p{margin:3px 0 0;font-size:13.5px;color:var(--mute);overflow-wrap:anywhere}
-.record-amount{font:800 17px var(--disp);text-align:right;white-space:nowrap;letter-spacing:-.02em}
-.record-amount.positive{color:var(--green)}.record-amount.negative{color:var(--red)}
-.record-state{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:99px;font-size:12.5px;font-weight:600;background:#e0e5f2;color:var(--mute)}
-.record-state.pending,.record-state.awaiting_payment{background:#fff0c2;color:#6b4a00}
-.record-state.approved,.record-state.completed{background:#dcf2e4;color:#0f5a2c}
-.record-state.rejected{background:#fde1e4;color:#8a1422}
-.resume-topup{display:block;margin-top:8px;padding:7px 12px;border:1.5px solid var(--blue);border-radius:8px;background:#fff;color:var(--blue);font:600 13.5px var(--body);cursor:pointer}
-.resume-topup:hover{background:#e4e9ff}
-.empty-records{padding:22px 0;color:var(--mute);font-size:14.5px;border-top:1px solid var(--line)}
-footer{background:#fff;padding-bottom:30px}
-.foot{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;padding-top:28px;font-size:14px;color:var(--mute)}
-.foot .brand{color:var(--ink)}.foot .mark{background:var(--blue);color:#fff}
-.links{display:flex;gap:10px 22px;align-items:center;flex-wrap:wrap}
-.plain-refresh{font:600 14px var(--body);color:var(--blue);background:none;border:0;padding:0;cursor:pointer}.plain-refresh:hover{text-decoration:underline}
-.tabs{position:relative;display:flex;gap:6px;margin-bottom:32px;border-bottom:2px solid var(--line);overflow-x:auto;scrollbar-width:none}
-.tabs::-webkit-scrollbar{display:none}
-.tabs:after{content:"";position:absolute;bottom:0;left:var(--x,0);width:var(--w,0);height:4px;border-radius:4px 4px 0 0;background:var(--blue);transition:left .35s cubic-bezier(.3,.8,.2,1),width .35s cubic-bezier(.3,.8,.2,1)}
-.tabs button{flex:0 0 auto;border:0;background:none;padding:14px 20px;font:600 16px var(--body);color:var(--mute);cursor:pointer;transition:color .2s}
-.tabs button:hover{color:var(--ink)}.tabs button.on{color:var(--blue)}
-.view{display:none}
-[data-view=overview] #v-overview,[data-view=credit] #v-credit,[data-view=request] #v-request,[data-view=history] #v-history{display:block;animation:view .45s cubic-bezier(.2,.8,.2,1) both}
-#v-credit,#v-request{max-width:760px}
-@keyframes view{from{opacity:0;transform:translateY(14px)}}
-.next{background:#fff;border-radius:20px;padding:34px;border-left:8px solid var(--blue);display:grid;gap:4px;justify-items:start}
-.next .lbl{font-size:14px;font-weight:600;color:var(--mute)}.next h2{font-size:clamp(26px,3.4vw,38px);font-weight:800}
-.next p{margin:6px 0 16px;color:var(--mute);max-width:36em}
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:22px}
-.tile{display:block;background:#fff;border-radius:18px;padding:26px;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s;animation:view .55s both;animation-delay:calc(var(--i)*90ms + 120ms)}
-.tile:hover{transform:translateY(-6px);box-shadow:0 18px 32px #0d133722}
-.tile b{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--blue);color:#fff;font:800 18px var(--disp);margin-bottom:14px;transition:transform .3s}
-.tile:hover b{transform:rotate(-12deg) scale(1.12)}
-.tile h3{font-size:22px;font-weight:750;margin-bottom:6px}.tile p{margin:0;color:var(--mute);font-size:15px}
-.subtabs{display:flex;gap:8px;margin-bottom:26px;flex-wrap:wrap}
-.subtabs button{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:9px 18px;font:600 15px var(--body);color:var(--mute);cursor:pointer;transition:background .2s,color .2s,border-color .2s}
-.subtabs button.on{background:var(--ink);border-color:var(--ink);color:#fff}
-#v-history .rec{display:none;max-width:760px;margin:0}
-[data-h=wallet] #h-wallet,[data-h=topups] #h-topups,[data-h=orders] #h-orders{display:block;animation:view .4s both}
-.record-row{animation:view .4s both}
-.bal>*,.vcard{animation:view .7s cubic-bezier(.2,.8,.2,1) both}.bal>:nth-child(2){animation-delay:.08s}.bal>:nth-child(3){animation-delay:.16s}.bal>:nth-child(4){animation-delay:.24s}.vcard{animation-delay:.2s}
-.st i{box-shadow:0 0 0 0 #aab6f088;animation:pulse 2s infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 8px #aab6f000}}
-.btn{transition:background .15s,transform .15s}.btn:active{transform:scale(.97)}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
-@media(max-width:700px){.tiles{grid-template-columns:1fr}.next{padding:24px 20px}.tabs button{padding:13px 14px}}
-.help{margin:28px 0 0;color:var(--mute)}.help a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
-@media(max-width:980px){.hero-row,.forms{grid-template-columns:1fr}.records{grid-template-columns:1fr;gap:44px}}
-@media(max-width:600px){.wrap{width:calc(100% - 32px)}.hide-sm{display:none}nav{gap:14px}.panel{padding:22px 18px}.ph h2{font-size:23px}.two{grid-template-columns:1fr}.btn{width:100%}nav .btn{width:auto}.acts{display:grid}.vcard{padding:22px}.hero-row{padding-bottom:44px}.quote strong{font-size:28px}}
-
-/* Premium reseller workspace */
-:root{--blue:#173bba;--deep:#10245f;--ink:#121a31;--chalk:#f4f6fb;--line:#e2e7f0;--mute:#707b91;--green:#17834a;--gold:#f1c86a}
-body{background:#f4f6fb;color:#121a31}
-.band{background:linear-gradient(118deg,#101a39 0%,#182e78 58%,#2046bb 100%);position:relative;overflow:hidden}
-.band:after{content:"";position:absolute;width:620px;height:620px;right:-250px;top:-390px;border:1px solid #ffffff16;border-radius:50%;box-shadow:0 0 0 54px #ffffff08,0 0 0 108px #ffffff06;pointer-events:none}
-.band>.wrap{position:relative;z-index:1;padding-bottom:32px}
-.nav-in{height:72px;border-bottom:1px solid #ffffff1c}
-.brand{letter-spacing:-.04em}.mark{border-radius:9px;background:#e8edff;color:#1838a1;padding:3px 9px}
-nav{gap:22px}nav a:not(.btn){color:#dbe4ff}nav a:not(.btn):hover{color:#fff;text-decoration:none}
-.top{padding-top:34px;align-items:center}.dash-kicker{display:block;font:800 10px var(--body);letter-spacing:.19em;color:#aebfff;margin-bottom:10px}
-.top h1{font-size:clamp(34px,4.4vw,48px);letter-spacing:-.055em}.top p{color:#c5d1f3;font-size:15px}
-.account-pill{max-width:360px;min-width:230px;border:1px solid #ffffff23;background:#ffffff12;border-radius:15px;padding:10px 15px 10px 10px;overflow:hidden}
-.account-pill .profile-avatar{flex:0 0 42px;height:42px;border-radius:12px;background:#e9edff;color:#16399d;font:800 19px var(--disp)}
-.account-meta{display:grid;gap:1px;min-width:0}.account-meta strong{font:700 14px var(--body);color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.account-meta small{font-size:11px;color:#c4d0f2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.account-meta b{font-weight:800;color:#fff;letter-spacing:.04em}
-.hero-row{grid-template-columns:minmax(0,1.35fr) minmax(280px,.8fr);gap:18px;padding:26px 0 0}
-.bal{min-height:220px;padding:25px 30px;border:1px solid #ffffff23;border-radius:20px;background:linear-gradient(135deg,#ffffff17,#ffffff09);position:relative;overflow:hidden}
-.bal:after{content:"414";position:absolute;right:22px;bottom:-29px;font:800 148px/1 var(--disp);color:#ffffff09;letter-spacing:-.09em;pointer-events:none}
-.bal-label{font-size:13px;letter-spacing:.04em;color:#cbd7fa}.bal #wallet-balance{font-size:clamp(48px,6vw,68px);margin:13px 0 8px;position:relative;z-index:1}.bal p{color:#c1cef0;font-size:13px;max-width:40em}.acts{margin-top:18px;position:relative;z-index:1}.acts .btn{min-height:42px;border-radius:10px;font-size:14px;padding:0 18px}.btn-w{color:#12276e}.btn-o{border-color:#ffffff4b}.btn-b{background:#173bba;border-color:#173bba;border-radius:10px}
-.vcard{min-height:220px;border:1px solid #ffffff23;border-radius:20px;background:linear-gradient(145deg,#fff,#f1f4ff);color:#121a31;padding:24px;box-shadow:0 16px 40px #080f2b15}.vcard .lbl{color:#737d96;font-weight:800;letter-spacing:.12em;font-size:10px}.vcard h3{font-size:25px;color:#14214a}.vcard p{color:#737d96;font-size:13px}.vcard a{color:#1b42b7;text-decoration:none}.st{font-size:11px;letter-spacing:.12em;color:#4d5872}.st i{background:#b2bfdc}
-main{padding:28px 0 70px}
-#app>.wrap{display:grid;grid-template-columns:210px minmax(0,1fr);gap:0 26px;align-items:start}
-#system-banner{grid-column:1/-1;margin-bottom:18px}
-.tabs{grid-column:1;grid-row:2;position:sticky;top:18px;display:flex;flex-direction:column;gap:6px;margin:0;padding:10px;border:1px solid #e7ebf3;border-radius:16px;background:#fff;box-shadow:0 8px 24px #15254e08;overflow:visible;border-bottom:1px solid #e7ebf3}
-.tabs:after{display:none}.tabs button{width:100%;display:flex;align-items:center;text-align:left;padding:13px 14px;border:0;border-radius:10px;font-size:13px;color:#66718a;font-weight:700}.tabs button:before{content:"";width:7px;height:7px;border-radius:50%;background:#c5ccdc;margin-right:11px}.tabs button.on{color:#183da9;background:#eef2ff}.tabs button.on:before{background:#244bc5;box-shadow:0 0 0 4px #2348bf16}
-.view{grid-column:2;grid-row:2;min-width:0}.next{border:1px solid #e7ebf3;border-left:4px solid #2349bd;border-radius:17px;padding:25px 28px;box-shadow:0 8px 24px #15254e07}.next .lbl{color:#7a86a0;font-size:10px;letter-spacing:.16em;font-weight:850}.next h2{font-size:clamp(24px,3vw,34px);color:#17234b}.next p{font-size:14px}.next .btn{width:auto;min-height:42px;font-size:14px}
-.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}.stat-card{min-width:0;display:flex;gap:12px;align-items:flex-start;padding:17px 15px;border-radius:15px;border:1px solid #e7ebf3;background:#fff;box-shadow:0 8px 22px #15254e06}.stat-icon{flex:0 0 34px;height:34px;border-radius:11px;display:grid;place-items:center;background:#eef2ff;color:#2346b3;font:800 17px var(--body)}.stat-card:nth-child(2) .stat-icon{background:#edf8f1;color:#18834b}.stat-card:nth-child(3) .stat-icon{background:#eff8f4;color:#18834b}.stat-card:nth-child(4) .stat-icon{background:#fff5e9;color:#b16b14}.stat-card>div{min-width:0;display:grid;gap:2px}.stat-card small{font-size:11px;font-weight:700;color:#7b859a;margin:0}.stat-card strong{font:800 clamp(20px,2.1vw,27px)/1.15 var(--disp);color:#15214a;letter-spacing:-.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.stat-card span:not(.stat-icon){font-size:10px;color:#9aa3b5}
-.overview-activity{margin-top:17px;padding:21px 22px;border:1px solid #e7ebf3;border-radius:16px;background:#fff;box-shadow:0 8px 22px #15254e06}.section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.section-heading .dash-kicker{color:#8a95aa;font-size:9px;margin-bottom:6px}.section-heading h2{font-size:22px;color:#18234a}.section-heading p{margin:5px 0 0;font-size:12px;color:#8590a5}.text-link{border:0;background:transparent;color:#2348b4;font:700 12px var(--body);cursor:pointer;white-space:nowrap}.text-link span{font-size:17px;margin-left:4px}.overview-activity .record-row{padding:12px 0}.overview-activity .empty-records{border-top:1px solid #eef0f5}
-.tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:15px}.tile{border:1px solid #e7ebf3;border-radius:15px;padding:18px;box-shadow:0 8px 22px #15254e06}.tile b{width:32px;height:32px;border-radius:10px;background:#eef2ff;color:#2449ba;font-size:14px}.tile h3{font-size:17px;color:#1a264b}.tile p{font-size:12px;line-height:1.5}.help{font-size:13px;margin-top:18px}
-.panel{border:1px solid #e7ebf3;border-radius:17px;box-shadow:0 8px 24px #15254e07}.quote{border-radius:12px}.rec{border-top-color:#d9dfeb}.record-row{border-top-color:#eef0f5}
-footer{border-top:1px solid #e8ebf2}
-@media(max-width:980px){#app>.wrap{grid-template-columns:1fr;gap:16px}.tabs{grid-column:1;grid-row:1;position:static;flex-direction:row;overflow-x:auto;padding:7px}.tabs button{width:auto;flex:0 0 auto;padding:10px 13px}.tabs button:before{display:none}.view{grid-column:1;grid-row:2}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:760px){.band>.wrap{padding-bottom:23px}.top{padding-top:24px;align-items:flex-start}.account-pill{width:100%;max-width:none}.hero-row{grid-template-columns:1fr;gap:12px}.bal,.vcard{min-height:unset}.bal{padding:22px}.vcard{padding:20px}.stats-grid{gap:9px}.stat-card{padding:13px 11px;gap:9px}.stat-icon{flex-basis:29px;height:29px}.tiles{grid-template-columns:1fr}.section-heading{align-items:flex-start}.overview-activity{padding:17px 15px}}
-@media(max-width:420px){.stats-grid{grid-template-columns:1fr 1fr}.stat-card{min-height:95px}.section-heading h2{font-size:19px}.section-heading p{max-width:220px}.text-link{font-size:11px}}
-\n.imei-result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
-.imei-result-grid>div{min-width:0;padding:10px 12px;border:1px solid #dce3f4;border-radius:10px;background:#fff}
-.imei-result-grid small{margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
-.imei-result-grid strong{display:block;overflow-wrap:anywhere;font-size:14px}
-.imei-warning{margin-top:14px!important;color:#7a1420!important}
-@media(max-width:600px){.imei-result-grid{grid-template-columns:1fr}}
-
-.account-name-line{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
-.account-meta .verified-tag,.account-pill .verified-tag{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;width:auto;height:auto;padding:3px 8px;border:1px solid #70d9a2;border-radius:999px;background:#e7fff0;color:#126b3b;font:700 10px/1.2 var(--body);letter-spacing:.01em;white-space:nowrap}
-.verified-tag svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.pwa-install-link{display:inline-flex;align-items:center;gap:9px;padding:10px 14px;border:1px solid #ffffff55;border-radius:999px;background:#ffffff12;color:#fff;font:600 13px var(--body);white-space:nowrap;transition:background .2s,transform .2s}
-.pwa-install-link:hover{background:#ffffff25;transform:translateY(-1px)}
-.pwa-install-icon{display:grid;place-items:center;width:23px;height:23px;border-radius:50%;background:#fff;color:var(--blue);font-size:17px;font-weight:800}
-@media(max-width:600px){.pwa-install-link{padding:8px 11px;font-size:12px}.top{align-items:flex-start}.account-pill{max-width:100%}}
-
-/* Verified professional unlocker tools */
-.unlocker-tools{display:grid;gap:9px;margin-top:12px;padding:12px;border:1px solid #e1e7f4;border-radius:12px;background:#f8faff}
-.unlocker-hint{margin:0!important;color:#78839a!important;font-size:12px!important;line-height:1.45}
-.unlocker-actions-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.unlocker-action{min-height:36px;border:1px solid #173bba;border-radius:8px;padding:7px 12px;background:#173bba;color:#fff;font:700 12px var(--body);cursor:pointer}
-.unlocker-action-secondary{background:#fff;color:#173bba;border-color:#d5def5}
-.unlocker-action:disabled{opacity:.55;cursor:wait}
-.unlocker-status-select{min-height:36px;min-width:160px;max-width:100%;border:1px solid #d5def5;border-radius:8px;padding:6px 10px;background:#fff;color:#15214a;font:600 12px var(--body)}
-.unlocker-share{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.unlocker-share input{flex:1 1 220px;min-width:0;min-height:36px;padding:7px 10px;font-size:12px}
-.unlocker-expiry{width:100%;margin:0;color:#78839a;font-size:11px}
-@media(max-width:600px){.unlocker-actions-row{align-items:stretch}.unlocker-status-select{flex:1 1 100%;width:100%;max-width:none}.unlocker-action{flex:1 1 auto}}
-
-</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1f8f">
+<meta name="robots" content="noindex,nofollow">
+<title>My Wallet · 414Unlock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="dashboard.css">
+<script src="site-config.js"></script>
+<script src="auth-session.js"></script>
+<script src="geo-guard.js"></script>
+<script defer src="dashboard.js"></script>
 </head>
 <body>
-<div class="stripe" aria-hidden="true"></div>
-<header class="band"><div class="wrap">
-<div class="nav-in"><a class="brand" href="dashboard.html" aria-label="414Unlock dashboard"><span class="mark">414</span><span>Unlock</span></a>
-<nav aria-label="Main navigation"><a class="hide-sm" href="dashboard.html">Dashboard</a><a class="hide-sm" href="services.html">Services &amp; prices</a><a class="hide-sm" href="guide.html">Service guide</a><a class="hide-sm" href="gift-cards.html">Redeem Gift Card</a><a class="hide-sm" href="support.html">Help &amp; Support</a><a href="admin.html" hidden>Admin</a><a id="logout-link" class="btn btn-o" href="account.html?flow=signin">Sign out</a></nav></div>
-<div class="top"><div><span class="dash-kicker">414UNLOCK MEMBER CENTRE</span><h1>Your dashboard</h1><p>Wallet, service orders and account activity — all in one place.</p></div><a class="pwa-install-link" href="install.html" aria-label="Install 414Unlock mobile app"><span class="pwa-install-icon" aria-hidden="true">↓</span><span>Install mobile app</span></a><div class="account-pill"><span class="profile-avatar">4</span><div class="account-meta"><div class="account-name-line"><strong id="account-name">Welcome back</strong><span id="account-verified-badge" class="verified-tag" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.1 6.4 11l6.4-6.4"/></svg>Verified</span></div><small id="account-email">Checking account…</small><small>Member ID · <b id="account-id">—</b></small></div></div></div>
-<div class="hero-row">
-<section class="bal"><div class="bal-label">Available wallet balance</div><strong id="wallet-balance">—</strong><p>Your balance updates only after a payment or charge is verified by the server.</p><div class="acts"><a class="btn btn-w" href="#topup">Add credit</a><a class="btn btn-o" href="#new-order">Request service</a><a class="btn btn-o" href="gift-cards.html">Redeem Gift Card</a></div></section>
-<div class="verification-state-hook" hidden aria-hidden="true"><h3 id="verification-title">Checking verification…</h3><p id="verification-description">Your account status determines access to wallet and service requests.</p><span id="verification-state">CONNECTING</span></div>
+<div class="gambia-stripe" aria-hidden="true"></div>
+
+<div class="app-container">
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+        <a class="brand" href="dashboard.html" aria-label="414Unlock dashboard">
+            <span class="mark">414</span>
+            <span class="brand-text">Unlock</span>
+        </a>
+        
+        <nav class="nav-tabs" id="tabs" role="tablist">
+            <div class="tab-indicator"></div>
+            <button type="button" role="tab" data-v="overview" class="active">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                <span>Overview</span>
+            </button>
+            <button type="button" role="tab" data-v="credit">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>
+                <span>Add Credit</span>
+            </button>
+            <button type="button" role="tab" data-v="request">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                <span>New Request</span>
+            </button>
+            <button type="button" role="tab" data-v="history">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                <span>History</span>
+            </button>
+        </nav>
+
+        <div class="sidebar-footer">
+            <a class="nav-link" href="services.html">Services &amp; prices</a>
+            <a class="nav-link" href="guide.html">Service guide</a>
+            <a class="nav-link" href="support.html">Help &amp; Support</a>
+            <a id="logout-link" class="btn btn-outline btn-full" href="account.html?flow=signin">Sign out</a>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main id="app" data-view="overview" data-h="wallet">
+        <!-- Top Header -->
+        <header class="top-header">
+            <div class="header-left">
+                <h1 id="greeting-text">Good morning</h1>
+                <p class="subtitle">Here is where your wallet stands and what's next.</p>
+            </div>
+            <div class="header-right">
+                <div class="verification-state-hook" hidden aria-hidden="true">
+                    <h3 id="verification-title">Checking verification…</h3>
+                    <p id="verification-description">Your account status determines access.</p>
+                    <span id="verification-state">CONNECTING</span>
+                </div>
+                <div class="account-pill">
+                    <div class="profile-avatar">4</div>
+                    <div class="account-meta">
+                        <div class="account-name-line">
+                            <strong id="account-name">Welcome back</strong>
+                            <span id="account-verified-badge" class="verified-tag" hidden>
+                                <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.1 6.4 11l6.4-6.4"/></svg>Verified
+                            </span>
+                        </div>
+                        <small id="account-email">Checking account…</small>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <div id="system-banner" class="portal-banner" role="status" aria-live="polite" hidden></div>
+
+        <!-- VIEW: OVERVIEW -->
+        <div class="view" id="v-overview">
+            <div class="hero-grid">
+                <div class="balance-card">
+                    <div class="balance-header">
+                        <span class="lbl">Available Balance</span>
+                        <span class="status-dot active"></span>
+                    </div>
+                    <strong id="wallet-balance" class="balance-amount">GMD 0</strong>
+                    <p>Funds update after payment verification.</p>
+                    <div class="balance-actions">
+                        <button class="btn btn-white" onclick="document.querySelector('[data-v=credit]').click()">Add Credit</button>
+                        <button class="btn btn-glass" onclick="document.querySelector('[data-v=request]').click()">Request Service</button>
+                    </div>
+                </div>
+
+                <div class="next-step-card">
+                    <span class="lbl">NEXT STEP</span>
+                    <h2 id="next-title">Loading your account…</h2>
+                    <p id="next-copy">One moment while we check your wallet and verification status.</p>
+                    <a id="next-cta" class="btn btn-primary" href="#topup" hidden>Continue</a>
+                </div>
+            </div>
+
+            <section class="stats-grid" aria-label="Account statistics">
+                <article class="stat-card">
+                    <span class="stat-icon blue">▤</span>
+                    <div><small>Total orders</small><strong id="stat-total-orders">—</strong></div>
+                </article>
+                <article class="stat-card">
+                    <span class="stat-icon green">↗</span>
+                    <div><small>Credits used</small><strong id="stat-credits-used">—</strong></div>
+                </article>
+                <article class="stat-card">
+                    <span class="stat-icon teal">✓</span>
+                    <div><small>Completed</small><strong id="stat-completed-orders">—</strong></div>
+                </article>
+                <article class="stat-card">
+                    <span class="stat-icon red">↺</span>
+                    <div><small>Rejected</small><strong id="stat-rejected-orders">—</strong></div>
+                </article>
+            </section>
+
+            <div class="dashboard-panels">
+                <section class="panel activity-panel">
+                    <div class="section-heading">
+                        <div>
+                            <span class="dash-kicker">ACTIVITY</span>
+                            <h2>Wallet Overview</h2>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <svg viewBox="0 0 800 200" class="sparkline-chart" preserveAspectRatio="none">
+                            <defs>
+                                <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="var(--primary)" stop-opacity="0.3"/>
+                                    <stop offset="100%" stop-color="var(--primary)" stop-opacity="0"/>
+                                </linearGradient>
+                            </defs>
+                            <path class="chart-area" d="M0,150 C100,150 150,50 250,80 C350,110 400,180 500,120 C600,60 700,100 800,50 L800,200 L0,200 Z" fill="url(#chartGradient)"/>
+                            <path class="chart-line" d="M0,150 C100,150 150,50 250,80 C350,110 400,180 500,120 C600,60 700,100 800,50" fill="none" stroke="var(--primary)" stroke-width="3" stroke-linecap="round"/>
+                        </svg>
+                    </div>
+                </section>
+
+                <section class="panel recent-orders-panel">
+                    <div class="section-heading">
+                        <div>
+                            <span class="dash-kicker">RECENT</span>
+                            <h2>Latest Requests</h2>
+                        </div>
+                        <button id="overview-history-link" class="text-link" type="button">View all <span>→</span></button>
+                    </div>
+                    <div id="overview-order-list" class="list-container">
+                        <div class="empty-state">Your recent orders will appear here.</div>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <!-- VIEW: ADD CREDIT -->
+        <div class="view" id="v-credit">
+            <section id="topup" class="panel form-panel">
+                <div class="panel-header">
+                    <span class="n">1</span>
+                    <div>
+                        <h2>Add wallet credit</h2>
+                        <p>Create a top-up request, pay via SquashberryPay, then submit the reference.</p>
+                    </div>
+                </div>
+                
+                <form id="topup-form" class="styled-form">
+                    <div class="field">
+                        <label for="topup-amount">Amount (GMD / Dalasi)</label>
+                        <input id="topup-amount" name="amount" type="number" min="50" max="100000" step="1" inputmode="numeric" placeholder="e.g. 3000" required>
+                        <small>Minimum D50. Enter whole Dalasi. Credit is added after manual payment check.</small>
+                    </div>
+                    <div id="topup-message" class="portal-message" role="status" aria-live="polite"></div>
+                    <button id="topup-submit" class="btn btn-primary submit" type="submit">Create top-up request</button>
+                </form>
+
+                <div id="topup-followup" class="follow-up-card" hidden>
+                    <div class="success-icon-sm">✓</div>
+                    <h3>Top-up request created</h3>
+                    <div id="topup-ref-display" class="ref-code"></div>
+                    <p id="topup-followup-copy">Keep this reference. Pay the exact amount via the official checkout, then submit SquashberryPay's transaction reference below.</p>
+                    <a id="topup-checkout" class="btn btn-primary" href="#" target="_blank" rel="noopener noreferrer" hidden>Open SquashberryPay Checkout</a>
+                    
+                    <form id="submit-provider-ref-form" class="styled-form mt-4">
+                        <div class="field">
+                            <label for="provider-reference">SquashberryPay transaction reference</label>
+                            <input id="provider-reference" name="providerReference" maxlength="120" autocomplete="off" placeholder="Transaction reference after payment" required>
+                        </div>
+                        <div id="reference-message" class="portal-message" role="status" aria-live="polite"></div>
+                        <button id="reference-submit" class="btn btn-primary submit" type="submit">Submit payment reference</button>
+                    </form>
+                </div>
+            </section>
+        </div>
+
+        <!-- VIEW: NEW REQUEST -->
+        <div class="view" id="v-request">
+            <section id="new-order" class="panel form-panel">
+                
+                <!-- Form Container -->
+                <div id="request-form-container">
+                    <div class="panel-header">
+                        <span class="n">2</span>
+                        <div>
+                            <h2>Request an iPhone service</h2>
+                            <p>Unlock requests are queued for review. IMEI checks cost D150.</p>
+                        </div>
+                    </div>
+
+                    <form id="order-form" class="styled-form">
+                        <div class="field-group">
+                            <div class="field">
+                                <label for="service-type">Service type</label>
+                                <select id="service-type" name="serviceType" required>
+                                    <option value="unlock">iPhone unlock service</option>
+                                    <option value="imei_check">IMEI check</option>
+                                </select>
+                            </div>
+                            
+                            <div class="field" id="model-band-row">
+                                <label for="model-key">Price band</label>
+                                <select id="model-key" name="modelKey" required>
+                                    <option value="iphone_6">iPhone 5S through 6S / SE (1st) — D1,550</option>
+                                    <option value="iphone_7">iPhone 7 / 7 Plus — D1,550</option>
+                                    <option value="iphone_8">iPhone 8 / 8 Plus — D1,550</option>
+                                    <option value="iphone_x">iPhone X — D1,550</option>
+                                    <option value="iphone_xr">iPhone XR / XS / XS Max / SE (2nd & 3rd) — D1,550</option>
+                                    <option value="iphone_11_12">iPhone 11 & 12 Series — D2,050</option>
+                                    <option value="iphone_13_14">iPhone 13 & 14 Series — D2,550</option>
+                                    <option value="iphone_15">iPhone 15 Series — D3,050</option>
+                                    <option value="iphone_16">iPhone 16 / 16e Series — D3,550</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="field" id="exact-model-row">
+                            <label for="exact-model">Exact iPhone model</label>
+                            <input id="exact-model" name="deviceModel" maxlength="120" placeholder="e.g. iPhone 13 Pro Max" required>
+                        </div>
+
+                        <div class="field" id="identifier-kind-row" hidden>
+                            <label for="identifier-kind">Detected identifier type</label>
+                            <select id="identifier-kind" name="identifierKind">
+                                <option value="serial">Serial number</option>
+                                <option value="imei">IMEI</option>
+                            </select>
+                        </div>
+
+                        <div class="field">
+                            <label for="device-identifier">Device serial number or IMEI</label>
+                            <input id="device-identifier" name="identifier" type="text" maxlength="64" minlength="1" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Paste or type your serial number or IMEI" required>
+                            <small id="identifier-hint">Format is detected automatically. Spaces and hyphens are accepted.</small>
+                        </div>
+
+                        <div class="field" id="issue-row">
+                            <label for="issue-description">Device issue / request notes</label>
+                            <textarea id="issue-description" name="issueDescription" maxlength="1000" placeholder="Describe the device status and what you need reviewed." required></textarea>
+                        </div>
+
+                        <div class="checkbox-group">
+                            <div class="chk" id="fast-row">
+                                <input id="fast-service" name="fastService" type="checkbox">
+                                <label for="fast-service">Add fast service for <b>+D1,000</b>. Priority is requested, not guaranteed.</label>
+                            </div>
+                            <div class="chk" id="no-signal-row">
+                                <input id="no-signal-confirmed" name="noSignalConfirmed" type="checkbox" required>
+                                <label for="no-signal-confirmed">I understand this unlock service results in <b>Wi-Fi-only / no signal</b>.</label>
+                            </div>
+                            <div class="chk">
+                                <input id="ownership-confirmed" name="ownershipConfirmed" type="checkbox" required>
+                                <label for="ownership-confirmed">I own this device or have explicit permission from its owner.</label>
+                            </div>
+                        </div>
+
+                        <div class="quote-box">
+                            <span id="quote-label">Estimated service charge</span>
+                            <strong id="order-quote">D1,550</strong>
+                        </div>
+                        
+                        <small class="mb-4 block">A successfully processed HiCellTek lookup costs D150. Provider errors are automatically refunded.</small>
+                        
+                        <div id="order-message" class="portal-message" role="status" aria-live="polite"></div>
+                        
+                        <div id="imei-result" class="imei-result-panel" hidden aria-live="polite">
+                            <h3 id="imei-result-title">IMEI lookup result</h3>
+                            <p id="imei-result-summary"></p>
+                            <div class="imei-grid">
+                                <div><small>Brand</small><strong id="imei-result-brand">—</strong></div>
+                                <div><small>Model</small><strong id="imei-result-model">—</strong></div>
+                                <div><small>Reference</small><strong id="imei-result-info">—</strong></div>
+                                <div><small>Year</small><strong id="imei-result-year">—</strong></div>
+                                <div><small>Chipset</small><strong id="imei-result-chipset">—</strong></div>
+                                <div><small>TAC</small><strong id="imei-result-tac">—</strong></div>
+                            </div>
+                        </div>
+
+                        <button id="order-submit" class="btn btn-primary submit" type="submit">Submit service request</button>
+                    </form>
+                </div>
+
+                <!-- Success View Container (Hidden by default) -->
+                <div id="request-success-view" class="success-view" hidden>
+                    <div class="success-animation-container">
+                        <svg class="checkmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52">
+                            <circle class="checkmark__circle" cx="26" cy="26" r="25" fill="none"/>
+                            <path class="checkmark__check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+                        </svg>
+                    </div>
+                    <h2>Service request submitted!</h2>
+                    <p class="success-desc">Your request is queued for manual review. Our team will update the status shortly.</p>
+                    
+                    <div class="success-receipt">
+                        <div class="receipt-row">
+                            <span>Request ID</span>
+                            <strong id="success-order-id">—</strong>
+                        </div>
+                        <div class="receipt-row">
+                            <span>Service</span>
+                            <strong id="success-service">—</strong>
+                        </div>
+                        <div class="receipt-row">
+                            <span>Device</span>
+                            <strong id="success-model">—</strong>
+                        </div>
+                        <div class="receipt-row">
+                            <span>Identifier</span>
+                            <strong id="success-identifier">—</strong>
+                        </div>
+                        <div class="receipt-row">
+                            <span>Amount Charged</span>
+                            <strong id="success-amount">—</strong>
+                        </div>
+                        <div class="receipt-row">
+                            <span>Status</span>
+                            <span id="success-status" class="badge badge-pending">Pending</span>
+                        </div>
+                    </div>
+
+                    <div class="success-actions">
+                        <button type="button" id="btn-view-requests" class="btn btn-primary">View my service requests</button>
+                        <button type="button" id="btn-new-request" class="btn btn-outline">Submit another request</button>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+
+        <!-- VIEW: HISTORY -->
+        <div class="view" id="v-history">
+            <div class="subtabs" id="subtabs">
+                <button type="button" data-h="wallet" class="active">Wallet Activity</button>
+                <button type="button" data-h="topups">Top-up Requests</button>
+                <button type="button" data-h="orders">Service Requests</button>
+            </div>
+            
+            <div class="history-grid">
+                <section class="rec panel" id="h-wallet">
+                    <h2>Wallet activity</h2>
+                    <p class="section-sub">Recent credits, charges and refunds.</p>
+                    <div id="transaction-list" class="list-container">
+                        <div class="empty-state">Sign in to load wallet activity.</div>
+                    </div>
+                </section>
+                
+                <section class="rec panel" id="h-topups">
+                    <h2>Top-up requests</h2>
+                    <p class="section-sub">Payment verification status.</p>
+                    <div id="topup-list" class="list-container">
+                        <div class="empty-state">No top-up requests loaded.</div>
+                    </div>
+                </section>
+                
+                <section class="rec panel" id="h-orders">
+                    <h2>My service requests</h2>
+                    <p class="section-sub">Identifiers are masked for security.</p>
+                    <div id="order-list" class="list-container">
+                        <div class="empty-state">No service requests loaded.</div>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+    </main>
 </div>
-</div></header>
-<main id="app" data-view="overview" data-h="wallet"><div class="wrap">
-<div id="system-banner" class="portal-banner" role="status" aria-live="polite" hidden></div>
-<div class="tabs" id="tabs" role="tablist"><button type="button" role="tab" data-v="overview">Overview</button><button type="button" role="tab" data-v="credit">Add credit</button><button type="button" role="tab" data-v="request">New request</button><button type="button" role="tab" data-v="history">History</button></div>
-<div class="view" id="v-overview">
-<div class="next"><span class="lbl">YOUR ACCOUNT</span><h2 id="next-title">Loading your account…</h2><p id="next-copy">One moment while we check your wallet and verification status.</p><a id="next-cta" class="btn btn-b" href="#topup" hidden>Continue</a></div>
-<section class="stats-grid" aria-label="Account statistics">
- <article class="stat-card"><span class="stat-icon">▤</span><div><small>Total orders</small><strong id="stat-total-orders">—</strong><span>All service requests</span></div></article>
- <article class="stat-card"><span class="stat-icon">↗</span><div><small>Credits used</small><strong id="stat-credits-used">—</strong><span>Net service charges</span></div></article>
- <article class="stat-card"><span class="stat-icon">✓</span><div><small>Completed</small><strong id="stat-completed-orders">—</strong><span>Successfully completed</span></div></article>
- <article class="stat-card"><span class="stat-icon">↺</span><div><small>Rejected</small><strong id="stat-rejected-orders">—</strong><span>Orders not processed</span></div></article>
-</section>
-<section class="overview-activity"><div class="section-heading"><div><span class="dash-kicker">RECENT ACTIVITY</span><h2>Latest service orders</h2><p>Your most recent requests and their current progress.</p></div><button id="overview-history-link" class="text-link" type="button">View all history <span>→</span></button></div><div id="overview-order-list"><div class="empty-records">Your recent orders will appear here.</div></div></section>
-<div class="tiles"><a class="tile" href="#topup" style="--i:0"><b>1</b><h3>Add credit</h3><p>Pay through SquashberryPay and submit the reference.</p></a><a class="tile" href="#new-order" style="--i:1"><b>2</b><h3>Request a service</h3><p>Choose a price band and send your device details.</p></a><a class="tile" href="#history" style="--i:2"><b>3</b><h3>Follow progress</h3><p>Wallet activity, top-ups and every service request.</p></a></div>
-<p class="help">Need a hand? <a href="support.html">Contact support</a> or read the <a href="guide.html">service guide</a>.</p>
-</div>
-<div class="view" id="v-credit"><section id="topup" class="panel">
-<div class="ph"><span class="n">1</span><div><h2>Add wallet credit</h2><p>Create a top-up request, pay through the official SquashberryPay route and submit its transaction reference. Credit is added after a manual payment check.</p></div></div>
-<form id="topup-form">
-<div class="field"><label for="topup-amount">Amount (GMD / Dalasi)</label><input id="topup-amount" name="amount" type="number" min="50" max="100000" step="1" inputmode="numeric" placeholder="e.g. 3000" required><small>Minimum D50. Enter whole Dalasi. Do not create a request until you are ready to pay.</small></div>
-<div id="topup-message" class="portal-message" role="status" aria-live="polite"></div>
-<button id="topup-submit" class="btn btn-b submit" type="submit">Create top-up request</button>
-</form>
-<div id="topup-followup" class="follow" hidden><h3>Top-up request created</h3><div id="topup-ref-display" class="ref"></div><p id="topup-followup-copy">Keep this 414Unlock request reference for your records. The checkout does not automatically receive it. Pay the exact requested amount through the configured official custom-amount checkout, then submit SquashberryPay’s transaction reference. Your wallet remains unchanged until an administrator confirms the payment.</p><a id="topup-checkout" class="btn btn-b" href="#" target="_blank" rel="noopener noreferrer" hidden>Open SquashberryPay checkout</a>
-<form id="submit-provider-ref-form"><div class="field"><label for="provider-reference">SquashberryPay transaction reference / ID</label><input id="provider-reference" name="providerReference" maxlength="120" autocomplete="off" placeholder="Transaction reference after payment" required></div><div id="reference-message" class="portal-message" role="status" aria-live="polite"></div><button id="reference-submit" class="btn btn-b submit" type="submit">Submit payment reference</button></form></div>
-</section></div>
-<div class="view" id="v-request"><section id="new-order" class="panel">
-<div class="ph"><span class="n">2</span><div><h2>Request an iPhone service</h2><p>Unlock requests are queued for review. IMEI checks use a live HiCellTek lookup and cost D150 from your wallet.</p></div></div>
-<form id="order-form">
-<div class="field"><label for="service-type">Service type</label><select id="service-type" name="serviceType" required><option value="unlock">iPhone unlock service</option><option value="imei_check">IMEI check</option></select></div>
-<div class="field" id="model-band-row"><label for="model-key">Price band</label><select id="model-key" name="modelKey" required><option value="iphone_6">iPhone 5S through iPhone 6S / SE (1st gen) — D1,550</option><option value="iphone_7">iPhone 7 / 7 Plus — D1,550</option><option value="iphone_8">iPhone 8 / 8 Plus — D1,550</option><option value="iphone_x">iPhone X — D1,550</option><option value="iphone_xr">iPhone XR / XS / XS Max / SE (2nd &amp; 3rd gen) — D1,550</option><option value="iphone_11_12">iPhone 11 &amp; 12 Series — D2,050</option><option value="iphone_13_14">iPhone 13 &amp; 14 Series — D2,550</option><option value="iphone_15">iPhone 15 Series — D3,050</option><option value="iphone_16">iPhone 16 / 16e Series — D3,550</option></select></div>
-<div class="field" id="exact-model-row"><label for="exact-model">Exact iPhone model</label><input id="exact-model" name="deviceModel" maxlength="120" placeholder="e.g. iPhone 13 Pro Max" required><small>Enter the model shown in Settings or on the device.</small></div>
-<div class="field" id="identifier-kind-row" hidden><label for="identifier-kind">Detected identifier type</label><select id="identifier-kind" name="identifierKind"><option value="serial">Serial number</option><option value="imei">IMEI</option></select></div><div class="field"><label for="device-identifier">Device serial number or IMEI</label><input id="device-identifier" name="identifier" type="text" maxlength="64" minlength="1" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Paste or type your serial number or IMEI" required><small id="identifier-hint">Format is detected automatically. Spaces and hyphens are accepted.</small></div>
-<div class="field" id="issue-row"><label for="issue-description">Device issue / request notes</label><textarea id="issue-description" name="issueDescription" maxlength="1000" placeholder="Describe the device status and what you need reviewed." required></textarea></div>
-<div id="fast-row" class="chk"><input id="fast-service" name="fastService" type="checkbox"><label for="fast-service">Add fast service for <b>+D1,000</b>. Priority is requested, not guaranteed; delivery still depends on eligibility.</label></div>
-<div id="no-signal-row" class="chk"><input id="no-signal-confirmed" name="noSignalConfirmed" type="checkbox" required><label for="no-signal-confirmed">I understand this listed unlock service is <b>Wi-Fi-only / no signal</b> after service.</label></div>
-<div class="chk"><input id="ownership-confirmed" name="ownershipConfirmed" type="checkbox" required><label for="ownership-confirmed">I own this device or have explicit permission from its owner to request this service, and the details I submitted are accurate.</label></div>
-<div class="quote"><span id="quote-label">Estimated service charge</span><strong id="order-quote">D1,550</strong></div>
-<small>A successfully processed HiCellTek lookup costs D150, including when the TAC is not found. A completed check may qualify for a D150 credit against an unlock for the same device within 7 days. Provider errors are automatically refunded.</small>
-<div id="order-message" class="portal-message" role="status" aria-live="polite"></div>
-<div id="imei-result" class="follow" hidden aria-live="polite">
-  <h3 id="imei-result-title">IMEI lookup result</h3>
-  <p id="imei-result-summary"></p>
-  <div class="imei-result-grid">
-    <div><small>Brand</small><strong id="imei-result-brand">—</strong></div>
-    <div><small>Model</small><strong id="imei-result-model">—</strong></div>
-    <div><small>Model reference</small><strong id="imei-result-info">—</strong></div>
-    <div><small>Release year</small><strong id="imei-result-year">—</strong></div>
-    <div><small>Chipset</small><strong id="imei-result-chipset">—</strong></div>
-    <div><small>TAC</small><strong id="imei-result-tac">—</strong></div>
-  </div>
-  <small class="imei-warning">A TAC match identifies a device family only. It does not verify authenticity, ownership, blacklist/stolen status, carrier lock status or network eligibility.</small>
-</div>
-<button id="order-submit" class="btn btn-b submit" type="submit">Submit service request</button>
-</form>
-</section></div>
-<div class="view" id="v-history"><div class="subtabs" id="subtabs"><button type="button" data-h="wallet">Wallet activity</button><button type="button" data-h="topups">Top-up requests</button><button type="button" data-h="orders">Service requests</button></div>
-<section class="rec" id="h-wallet"><h2>Wallet activity</h2><p>Recent credits, service charges and refunds.</p><div id="transaction-list"><div class="empty-records">Sign in to load wallet activity.</div></div></section><section class="rec" id="h-topups"><h2>Top-up requests</h2><p>Follow the payment verification status for each request.</p><div id="topup-list"><div class="empty-records">No top-up requests loaded.</div></div></section><section class="rec" id="h-orders"><h2>My service requests</h2><p>Device identifiers are masked here. Full details are reserved for authorised administrators handling your request.</p><div id="order-list"><div class="empty-records">No service requests loaded.</div></div></section></div>
-</div></main>
-<footer><div class="stripe" aria-hidden="true"></div><div class="wrap foot"><a class="brand" href="index.html"><span class="mark">414</span><span>Unlock</span></a><div class="links"><a href="services.html">Prices</a><a href="guide.html">Service guide</a><a href="support.html">Help &amp; Support</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><button id="refresh-wallet" class="plain-refresh" type="button">Refresh account</button></div><span>© 414Unlock</span></div></footer>
-<script>(function(){var $=function(i){return document.getElementById(i)},app=$("app"),tabs=$("tabs"),btns=[].slice.call(tabs.querySelectorAll("button")),subs=[].slice.call($("subtabs").querySelectorAll("button")),map={"#overview":"overview","#topup":"credit","#new-order":"request","#history":"history"},rev={overview:"#overview",credit:"#topup",request:"#new-order",history:"#history"};
-function mark(){var o=tabs.querySelector(".on");if(o){tabs.style.setProperty("--x",o.offsetLeft+"px");tabs.style.setProperty("--w",o.offsetWidth+"px")}}
-function setView(v,push){app.dataset.view=v;btns.forEach(function(b){b.classList.toggle("on",b.dataset.v===v)});mark();if(push&&location.hash!==rev[v])history.replaceState(null,"",rev[v])}
-function setSub(h){app.dataset.h=h;subs.forEach(function(b){b.classList.toggle("on",b.dataset.h===h)})}
-btns.forEach(function(b){b.addEventListener("click",function(){setView(b.dataset.v,true)})});subs.forEach(function(b){b.addEventListener("click",function(){setSub(b.dataset.h)})});
-window.addEventListener("hashchange",function(){if(map[location.hash]){setView(map[location.hash]);tabs.scrollIntoView({behavior:"smooth",block:"start"})}});window.addEventListener("resize",mark);
-var fu=$("topup-followup");new MutationObserver(function(){if(!fu.hidden)setView("credit",true)}).observe(fu,{attributes:true,attributeFilter:["hidden"]});
-var vs=$("verification-state"),wb=$("wallet-balance"),fin=0,busy=false,last="";
-function next(){var v=(vs.textContent||"").trim().toUpperCase(),t,c,l,h;
-if(v===""||v==="CONNECTING"){t="Loading your account…";c="One moment while we check your wallet and verification status.";l=""}
-else if(v==="OFFLINE"){t="We can’t reach the account service";c="Your wallet and requests can’t be shown right now. Try again in a little while.";l=""}
-else if(v==="APPROVED"&&!fin){t="Add credit to get started";c="Your account is verified. Top up your wallet, then send your first device.";l="Add credit";h="#topup"}
-else if(v==="APPROVED"){t="Ready to request a service";c="Choose a price band and send the device details. The charge comes straight from your wallet.";l="Request a service";h="#new-order"}
-else if(v==="PENDING"){t="Verification is in review";c="Top-ups and requests unlock as soon as the team approves your account.";l="View verification details";h="verify.html"}
-else{t="Finish verification";c="Submit your identity or professional document so the team can review your account.";l="Start verification";h="verify.html"}
-$("next-title").textContent=t;$("next-copy").textContent=c;var a=$("next-cta");a.hidden=!l;if(l){a.textContent=l;a.setAttribute("href",h)}}
-new MutationObserver(next).observe(vs,{childList:true,characterData:true,subtree:true});
-new MutationObserver(function(){if(busy)return;var t=wb.textContent,m=/^GMD ([\d,]+)$/.exec(t);if(!m||t===last)return;last=t;fin=+m[1].replace(/,/g,"");next();if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;busy=true;var t0=performance.now();(function f(n){var k=Math.min(1,(n-t0)/900);wb.textContent="GMD "+Math.round(fin*(1-Math.pow(1-k,3))).toLocaleString("en-GM");if(k<1)requestAnimationFrame(f);else{wb.textContent=t;setTimeout(function(){busy=false},0)}})(t0)}).observe(wb,{childList:true,characterData:true,subtree:true});
-setSub("wallet");setView(map[location.hash]||"overview");next();document.fonts&&document.fonts.ready.then(mark)})();</script>
+
+<footer class="site-footer">
+    <div class="wrap">
+        <div class="foot-links">
+            <a href="terms.html">Terms</a>
+            <a href="privacy.html">Privacy</a>
+            <button id="refresh-wallet" class="plain-refresh" type="button">Refresh Data</button>
+        </div>
+        <span>© 414Unlock</span>
+    </div>
+</footer>
+
+<script>
+// Inline script only for the core UI tab switching and success view logic, keeping the main dashboard.js focused on API
+document.addEventListener('DOMContentLoaded', () => {
+    const app = document.getElementById('app');
+    const tabs = document.querySelectorAll('#tabs button');
+    const indicator = document.querySelector('.tab-indicator');
+    const subs = document.querySelectorAll('#subtabs button');
+    
+    // Set active tab indicator
+    function setIndicator(el) {
+        if(!el || !indicator) return;
+        indicator.style.width = `${el.offsetWidth}px`;
+        indicator.style.transform = `translateX(${el.offsetLeft}px)`;
+    }
+
+    const initialTab = document.querySelector(`#tabs button[data-v="${app.dataset.view}"]`);
+    if(initialTab) {
+        setIndicator(initialTab);
+        initialTab.classList.add('active');
+    }
+
+    tabs.forEach(btn => {
+        btn.addEventListener('click', () => {
+            tabs.forEach(t => t.classList.remove('active'));
+            btn.classList.add('active');
+            setIndicator(btn);
+            
+            app.dataset.view = btn.dataset.v;
+            window.location.hash = btn.dataset.v === 'overview' ? '#overview' : 
+                                   btn.dataset.v === 'credit' ? '#topup' : 
+                                   btn.dataset.v === 'request' ? '#new-order' : '#history';
+        });
+    });
+
+    subs.forEach(btn => {
+        btn.addEventListener('click', () => {
+            subs.forEach(s => s.classList.remove('active'));
+            btn.classList.add('active');
+            app.dataset.h = btn.dataset.h;
+        });
+    });
+
+    // Handle Success View Buttons
+    document.getElementById('btn-view-requests')?.addEventListener('click', () => {
+        document.querySelector('#tabs button[data-v="history"]').click();
+        document.querySelector('#subtabs button[data-h="orders"]').click();
+    });
+
+    document.getElementById('btn-new-request')?.addEventListener('click', () => {
+        document.getElementById('request-success-view').hidden = true;
+        document.getElementById('request-form-container').hidden = false;
+        document.getElementById('order-form').reset();
+        // Trigger the quote update in the main JS file
+        document.getElementById('service-type').dispatchEvent(new Event('change'));
+    });
+
+    // Resize observer to keep indicator aligned
+    window.addEventListener('resize', () => {
+        const active = document.querySelector('#tabs button.active');
+        if(active) setIndicator(active);
+    });
+});
+</script>
 </body>
 </html>
